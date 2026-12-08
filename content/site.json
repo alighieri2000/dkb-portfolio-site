@@ -3,6 +3,10 @@
   "description": "New York local artist and fabricator: props, costumes, and installations from digital model to finished object.",
   "email": "dantexcameron@gmail.com",
   "copyright_year": "2026",
+  "deploy": {
+    "repository": "https://github.com/alighieri2000/dkb-portfolio-site.git",
+    "branch": "main"
+  },
   "sections": [
     {
       "dir": "projects",

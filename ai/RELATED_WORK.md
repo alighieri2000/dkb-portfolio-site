@@ -1,6 +1,8 @@
 # Related work outside this repository
 
-Dante's job search in late 2026 produced several linked pieces of work. This site is one of them. The others live on Dante's OneDrive computer and are listed here so an assistant knows they exist and does not rebuild them. None of them is in this public repository, and anything personal in them stays out of this folder.
+Dante's job search in late 2026 produced several linked pieces of work. This site is one of them. The others are listed here so an assistant knows they exist and does not rebuild them. None of them is in this public repository, and anything personal in them stays out of this folder.
+
+On 2026-12-08 Dante consolidated all of them into the private knowledge base repository (`github.com/alighieri2000/DKB`) under `projects/`: `projects/resume/`, `projects/jobsearch/`, `projects/portfolio-image-staging/`, and this site at `projects/portfolio-site/`. That repository's `projects/README.md` is the index. The OneDrive paths below are where they used to live; treat the knowledge base copies as current.
 
 ## ArtStation (dantecameron.artstation.com)
 

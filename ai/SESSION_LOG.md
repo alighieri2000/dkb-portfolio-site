@@ -35,3 +35,12 @@ Known from the git history and the files, not from a log: the domain went live; 
 - Published together with Dante's pending Bloodhound title change.
 
 Open: whether the Bloodhound GIF should become an MP4; everything listed under HANDOFF's next steps.
+
+## 2026-12-08, Dante with Claude (Claude Code desktop app)
+
+- Dante: "Id also like to consolidate my portfolio site files to my DKB." The site was imported into the private knowledge base repository as a git subtree at `projects/portfolio-site/`, with its full history, alongside the resume, job search and ArtStation staging folders. That folder is now the working copy.
+- The knowledge base is private and GitHub Pages needs a public repository, so this repository stays as the one the live site builds from. `studio.py` learned where it is running: standalone it publishes as before; inside the knowledge base it commits only its own folder, sends it here with `git subtree push` (new `deploy` entry in `content/site.json`), and pushes the knowledge base. A rejected push pulls the public changes in and retries; a conflict is aborted and reported. The Live site column reads a fetched copy of this repository's `main`.
+- Tested against scratch copies of both repositories before the first real publish (see SITE_INTERNALS, studio.py). No site content changed.
+- README has a new section, "Where this folder lives". HANDOFF, SITE_INTERNALS and RELATED_WORK were updated to match.
+
+Open: Dante has not yet retired the old standalone folders; until then, edit from one place.

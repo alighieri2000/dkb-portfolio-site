@@ -9,7 +9,7 @@ preview.bat              python build.py --serve  (preview at http://localhost:8
 requirements.txt         pillow>=10, markdown>=3.5
 templates/               index.html (gallery), project.html, 404.html
 assets/                  site.css, site.js, favicon.svg  (copied into site/assets/)
-content/site.json        name, description, email, copyright_year, sections, links, parked_sections
+content/site.json        name, description, email, copyright_year, deploy, sections, links, parked_sections
 content/CNAME            dantexcameron.com  (copied to site/CNAME)
 content/projects/        the fabrication gallery (home page)
 content/techart/         the parked tech-art gallery (not built)
@@ -23,6 +23,7 @@ site/                    build output, git-ignored
 - `sections`: a list of `{dir, path, title, headline, intro, where}`. `dir` is the folder under `content/`; `path` is the URL folder (`""` for the home page). The first section is the home page. Currently one section: `projects` at the root, titled Fabrication.
 - `links`: nav links shown after the section links. `href` starting with `http` opens in a new tab. `#contact` scrolls to the footer email.
 - `parked_sections`: ignored by the build. The tech-art section definition sits here; moving it into `sections` publishes `/tech-art/`.
+- `deploy`: `{repository, branch}`, the public repository the live site builds from. Ignored by the build; the studio's Publish uses it when this folder sits inside a larger repository.
 - The nav shows section links only when there is more than one section (`nav_for` in `build.py`).
 
 ## project.md
@@ -110,7 +111,13 @@ Routes:
 | `POST /upload/<dir>/<slug>` | saves images and clips (jpg, jpeg, png, webp, gif, mp4, webm) |
 | `POST /delete/<dir>/<slug>` | deletes one image or clip |
 | `POST /build` | runs `sys.executable build.py --drafts`; on failure shows stdout and stderr, with a pip hint when the error is a missing module |
-| `POST /publish` | `git add -A`, `git commit -m <msg>`, `git push`; "nothing to commit" is not treated as failure |
+| `POST /publish` | calls `publish()`, described below |
+
+`publish()` and where the folder lives (added 2026-12-08). `repo_layout()` asks git for the top of the working tree. If that is this folder, the site is its own repository and publish is `git add -A`, `git commit -m <msg>`, `git push` ("nothing to commit" is not a failure). If this folder sits inside a larger repository (Dante's knowledge base, at `projects/portfolio-site`), publish is: `git add -A -- .` and `git commit -m <msg> -- <prefix>` so only this folder is committed; `git subtree push --prefix=<prefix> <deploy.repository> <deploy.branch>` from the top of the larger repository, with the address read from `deploy` in `content/site.json`; then `git push` of the larger repository. A rejected subtree push (the public repository has commits this copy lacks) triggers one `git subtree pull` and a retry; a merge conflict is aborted with `git merge --abort` and reported, and nothing is published. `git subtree pull` refuses to run while other tracked files in the larger repository have uncommitted changes.
+
+The "Live site" column and the yellow unpublished-changes note need to know what the public repository holds. Standalone, that is `origin/main`. Inside the larger repository it is `refs/remotes/site-deploy/live`, fetched from the deploy address when the studio starts and after each publish (`refresh_live_ref()`, `live_file()`, `has_unpublished()`); without that ref it falls back to the larger repository's `HEAD`.
+
+Tested 2026-12-08 against scratch copies of both repositories: first publish, publish with nothing changed, public repository edited elsewhere in a different file, the same line edited in both places, and page rendering.
 
 The studio has its own `read_project` (slightly simpler than the build's: it does not skip `#` lines). If you add a front-matter key, add it to `FIELDS` or the form and to `write_project`'s key order so the studio preserves it.
 

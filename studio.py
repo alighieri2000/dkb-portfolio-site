@@ -116,16 +116,134 @@ def is_draft(meta):
     return meta.get("draft", "").lower() in ("true", "yes", "1")
 
 
-def git(*args):
-    return subprocess.run(["git", *args], capture_output=True, text=True, cwd=ROOT)
+def git(*args, cwd=None):
+    return subprocess.run(["git", *args], capture_output=True, text=True, cwd=cwd or ROOT)
+
+
+# ----------------------------------------------------------------- where this folder lives
+# The site is either its own git repository (the public one GitHub Pages builds from), or a folder
+# inside a larger repository, for example projects/portfolio-site in a private knowledge base. In
+# the second case Publish sends only this folder to the public repository named under "deploy" in
+# content/site.json, using git subtree, and then pushes the larger repository.
+LIVE_REF = "refs/remotes/site-deploy/live"
+
+
+def repo_layout():
+    """(top, prefix): the git working tree this folder belongs to and this folder's path inside it.
+    prefix is "" when the site is its own repository."""
+    r = git("rev-parse", "--show-toplevel")
+    if r.returncode != 0 or not r.stdout.strip():
+        return ROOT, ""
+    top = Path(r.stdout.strip())
+    try:
+        prefix = ROOT.resolve().relative_to(top.resolve()).as_posix()
+    except ValueError:
+        return ROOT, ""
+    return top, ("" if prefix == "." else prefix)
+
+
+def deploy_target():
+    d = json.loads((CONTENT / "site.json").read_text(encoding="utf-8")).get("deploy") or {}
+    return d.get("repository", ""), d.get("branch", "main")
+
+
+def have_live_ref(top):
+    return git("rev-parse", "--verify", "--quiet", LIVE_REF, cwd=top).returncode == 0
+
+
+def refresh_live_ref():
+    """Inside a larger repository: note what the public site repository holds right now."""
+    top, prefix = repo_layout()
+    url, branch = deploy_target()
+    if prefix and url:
+        try:
+            subprocess.run(["git", "fetch", "--quiet", url, f"+{branch}:{LIVE_REF}"], capture_output=True, text=True, cwd=top, timeout=45)
+        except (subprocess.TimeoutExpired, OSError):
+            pass
+
+
+def live_file(path):
+    """A file as the live site's repository has it, or None if it is not there."""
+    top, prefix = repo_layout()
+    if not prefix:
+        r = git("show", f"origin/main:{path}")
+    elif have_live_ref(top):
+        r = git("show", f"{LIVE_REF}:{path}", cwd=top)
+    else:
+        r = git("show", f"HEAD:{prefix}/{path}", cwd=top)
+    return r.stdout if r.returncode == 0 else None
+
+
+def has_unpublished():
+    """Changes the live site does not have: edits not yet saved to git, or, inside a larger
+    repository, commits to this folder that were never sent to the public site repository."""
+    if git("status", "--porcelain", "--", "content").stdout.strip():
+        return True
+    top, prefix = repo_layout()
+    if prefix and have_live_ref(top):
+        mine = git("rev-parse", f"HEAD:{prefix}", cwd=top).stdout.strip()
+        live = git("rev-parse", f"{LIVE_REF}^{{tree}}", cwd=top).stdout.strip()
+        return bool(mine and live and mine != live)
+    return False
+
+
+def publish(msg):
+    """Commit this folder and send it to the repository the live site builds from.
+    Returns (log text, whether the site was published)."""
+    top, prefix = repo_layout()
+    out = []
+
+    def run(*cmd, cwd):
+        r = subprocess.run(["git", *cmd], capture_output=True, text=True, cwd=cwd)
+        lines = [l for l in (r.stdout + r.stderr).splitlines()
+                 if l.strip() and not re.fullmatch(r"\s*\d+/\s*\d+ \(\d+\)( \[\d+\])?\s*", l)]   # drop subtree's progress counter
+        out.append(f"$ git {' '.join(cmd)}\n" + "\n".join(lines))
+        return r
+
+    if not prefix:   # the site is its own repository: commit everything and push
+        for cmd in (("add", "-A"), ("commit", "-m", msg), ("push",)):
+            r = run(*cmd, cwd=ROOT)
+            if r.returncode != 0 and not (cmd[0] == "commit" and "nothing to commit" in r.stdout):
+                return "\n".join(out), False
+        return "\n".join(out), True
+
+    url, branch = deploy_target()
+    if not url:
+        out.append('This folder sits inside a larger repository, so Publish needs the address of the public site repository. '
+                   'Add "deploy": {"repository": "https://github.com/NAME/REPO.git", "branch": "main"} to content/site.json.')
+        return "\n".join(out), False
+    if git("status", "--porcelain", "--", ".").stdout.strip():
+        run("add", "-A", "--", ".", cwd=ROOT)
+        if run("commit", "-m", msg, "--", prefix, cwd=top).returncode != 0:
+            return "\n".join(out), False
+    push = ("subtree", "push", f"--prefix={prefix}", url, branch)
+    r = run(*push, cwd=top)
+    if r.returncode != 0 and re.search(r"rejected|fetch first|non-fast-forward", r.stdout + r.stderr):
+        # the public repository has commits this copy lacks (edited on github.com or from another clone)
+        out.append("The public site repository has changes this copy does not have. Merging them in, then trying again.")
+        m = run("subtree", "pull", f"--prefix={prefix}", url, branch, "-m", "Merge site changes from the public repository", cwd=top)
+        if m.returncode != 0:
+            if (top / ".git" / "MERGE_HEAD").exists():
+                run("merge", "--abort", cwd=top)
+            out.append("Those changes could not be merged automatically, so nothing was published. If the message above says the working tree "
+                       "has modifications, commit the other changes in the larger repository first and press Publish again. Otherwise the same "
+                       "file was edited in both places and needs a manual merge.")
+            return "\n".join(out), False
+        r = run(*push, cwd=top)
+    if r.returncode != 0:
+        return "\n".join(out), False
+    git("fetch", "--quiet", url, f"+{branch}:{LIVE_REF}", cwd=top)
+    if run("push", cwd=top).returncode != 0:
+        out.append("The site is published. Saving to the larger repository did not work (see above); pull it and push it when convenient.")
+    return "\n".join(out), True
 
 
 def on_live_site(d, slug):
     """Whether the last published commit shows this project (hidden projects and new ones do not)."""
-    r = git("show", f"origin/main:content/{d}/{slug}/project.md")
-    if r.returncode != 0:
+    text = live_file(f"content/{d}/{slug}/project.md")
+    if text is None:
         return False
-    parts = r.stdout.split("---", 2)
+    parts = text.split("---", 2)
     front = parts[1] if len(parts) == 3 else ""
     return not re.search(r"^draft:\s*(true|yes|1)\s*$", front, re.M | re.I)
 
@@ -240,7 +358,7 @@ def index_page(msg=""):
 <form method="post" action="/publish" onsubmit="return confirm('Commit everything and push to GitHub?')">
 <input type="hidden" name="msg" value="Update site"><button class="btn primary">Publish to GitHub</button></form></div>
 {f'<div class="note">{msg}</div>' if msg else ''}
-{'<div class="note">You have changes the live site does not have yet. Press Publish to GitHub to send them; the live site updates about a minute later.</div>' if git("status", "--porcelain", "--", "content").stdout.strip() else ''}
+{'<div class="note">You have changes the live site does not have yet. Press Publish to GitHub to send them; the live site updates about a minute later.</div>' if has_unpublished() else ''}
 {''.join(tables)}
 <h2>New project</h2>
 <form method="post" action="/new" class="grid">
@@ -504,13 +622,10 @@ class Handler(BaseHTTPRequestHandler):
         if parts == ["build"]:
             return self.build_and_preview()
         if parts == ["publish"]:
-            out = []
-            for cmd in (["git", "add", "-A"], ["git", "commit", "-m", fields.get("msg", "Update site") or "Update site"], ["git", "push"]):
-                r = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
-                out.append(f"$ {' '.join(cmd)}\n{r.stdout}{r.stderr}")
-                if r.returncode != 0 and not (cmd[1] == "commit" and "nothing to commit" in r.stdout):
-                    break
-            return self.send_html(page("Publish", f'<h1>Publish</h1><pre>{html.escape(chr(10).join(out))}</pre><p>GitHub rebuilds the site about a minute after a successful push.</p><a class="btn" href="/">Back</a>'))
+            log, ok = publish(fields.get("msg", "Update site") or "Update site")
+            note = ("<p>GitHub rebuilds the site about a minute after a successful push.</p>" if ok else
+                    '<p class="warn">Publishing did not finish, and the live site is unchanged. Your edits are still here; the details are above.</p>')
+            return self.send_html(page("Publish", f'<h1>Publish</h1><pre>{html.escape(log)}</pre>{note}<a class="btn" href="/">Back</a>'))
         if len(parts) == 3 and self.target(parts[1], parts[2]):
             d, slug = parts[1], parts[2]
             folder = CONTENT / d / slug
@@ -548,6 +663,7 @@ if __name__ == "__main__":
     import build  # noqa: F401  (first run on a new computer: installs Pillow and Markdown for this Python)
     for d in sections():
         (CONTENT / d).mkdir(parents=True, exist_ok=True)
+    refresh_live_ref()
     print(f"Studio at http://localhost:{PORT}/  (Ctrl+C or close this window to stop)")
     if "--no-open" not in sys.argv:
         webbrowser.open(f"http://localhost:{PORT}/")

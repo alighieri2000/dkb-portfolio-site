@@ -63,7 +63,7 @@ More text. Two images side by side:
    On the project page the images and write-up scroll on the left while the title, spec sheet and summary stay pinned on the right. Text in the write-up appears between the images, so use it for short process notes; the longer description belongs in `summary`.
 
 4. Preview: double-click `preview.bat`. It builds the site and opens it in your browser. Close the window when you are done.
-5. Publish: commit and push the change (GitHub Desktop: write a summary, click Commit, click Push). GitHub rebuilds the site in about a minute. You can also edit `project.md` or upload images straight on github.com in the browser; every saved change publishes the same way.
+5. Publish: press **Publish to GitHub** in the studio. GitHub rebuilds the site in about a minute. Where this folder is its own repository you can also commit and push with GitHub Desktop, or edit `project.md` straight on github.com. Where it sits inside the knowledge base (see "Where this folder lives" below), a GitHub Desktop push only saves to the private repository, and the live site changes only when you press Publish in the studio.
 
 ## Choosing what shows in a cover
 
@@ -92,6 +92,17 @@ The domain `dantexcameron.com` is registered at GoDaddy (through July 2027) and 
    - a `CNAME` record for `www` to `alighieri2000.github.io`
 2. On GitHub, in the repository's Settings, Pages: set the source to "GitHub Actions", enter `dantexcameron.com` as the custom domain, wait for the DNS check, then tick "Enforce HTTPS".
 3. Cancel the Webflow site plan. The domain itself renews at GoDaddy (about $20 a year); moving it to Cloudflare Registrar later roughly halves that, but there is no hurry.
+
+## Where this folder lives
+
+This folder works in two places, and Publish in the studio does the right thing in each.
+
+- **As its own repository**, `github.com/alighieri2000/dkb-portfolio-site`. That is the public repository GitHub Pages builds the site from. Publish is a commit and a push.
+- **Inside Dante's private knowledge base repository**, at `projects/portfolio-site/`. Since 2026-12-08 this is the working copy. Publish commits this folder, sends only this folder to the public repository above (`git subtree push`, using the `deploy` entry in `content/site.json`), and then pushes the knowledge base.
+
+Everything in this folder is public either way, so nothing private goes in it.
+
+If the public repository is changed directly, on github.com or from an older clone, the next Publish from the knowledge base merges those changes in first. It stops without publishing if the same lines were edited in both places. Editing from one place avoids that.
 
 ## Continuing with an AI assistant
 
