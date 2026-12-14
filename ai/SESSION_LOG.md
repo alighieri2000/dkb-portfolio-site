@@ -44,3 +44,10 @@ Open: whether the Bloodhound GIF should become an MP4; everything listed under H
 - README has a new section, "Where this folder lives". HANDOFF, SITE_INTERNALS and RELATED_WORK were updated to match.
 
 Open: Dante has not yet retired the old standalone folders; until then, edit from one place.
+
+## 2026-12-14, Dante with Claude (Claude Code desktop app)
+
+- Dante: "Yes, delete them." The old standalone folder on the OneDrive computer was sent to the Recycle Bin after a check that it had no uncommitted work, no stashes, no unpublished commits, the same tree as this repository and the knowledge base copy, and identical `source-media/` files. The knowledge base folder `projects/portfolio-site/` is now the only working copy on that computer.
+- No site content or code changed; HANDOFF's "Older copies" line was updated.
+
+Open: the clone on the second computer, if Dante still uses that machine for the site.
