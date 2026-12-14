@@ -11,7 +11,7 @@ As of 2026-11-10. Update when photos or real write-ups land. Titles are Dante's;
 | bloodhound | Cyberpunk Deer Mask and Costume | 3 | full | 01.webp | hover.gif | 50% 20% | live | nothing urgent; the 6.9 MB GIF could become a ~0.5 MB MP4 if size matters |
 | cashout-station | Life-Size Cashout Station | 3 | full | 02.webp | none | none | draft (Dante's choice, 2026-11-05 to 11-10) | real write-up (weight, packing, cost, time); placeholder comment; decide whether it goes live |
 | six-bullets | Sex Pistols / Six Bullets | 4 | half | 01.webp | none | none | draft (Dante's choice) | decide whether it goes live |
-| arc-wasp | ARC Raiders Wasp | 5 | full | 01.webp | none | 50% 39% | live | cleaner cover if Dante still wants one |
+| arc-wasp | Articulated Drone Kit (was ARC Raiders Wasp until 2026-12-14) | 5 | full | 01.webp | none | 50% 39% | live | cleaner cover if Dante still wants one |
 | lego-knight | Life-Sized LEGO Knight | 6 | full | none | none | none | draft | cover (best on-set shot worn) and process photos |
 | galactic-plinko | Galactic Couture PLINKO | 7 | full | none | none | none | draft | cover (sharp product angle), LED detail, printed parts, booth photo |
 

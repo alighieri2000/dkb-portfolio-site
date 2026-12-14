@@ -1,19 +1,19 @@
 ---
-title: Sex Pistols / Six Bullets
-subtitle: Durable, posable cosplay props for Guido Mista's Stand from JoJo's Bizarre Adventure
+title: Six Posable Character Props
+subtitle: Small figures built to survive a convention floor, sculpted once and posed six ways with a custom rig
 year: 2026
 client: Personal build
 role: Modeling, rigging, printing, and finishing
 materials: FDM prints, paint
 tools: Maya, ZBrush, custom pose rig, FDM printing
-summary: Guido Mista's Stand from JoJo's Bizarre Adventure as durable, posable convention props: modeled, rigged for posing, printed with strength in mind, and painted to match the manga.
+summary: Six small characters from JoJo's Bizarre Adventure, made as cosplay props: sculpted once, posed one by one with a rig I built, printed with the layers running along the limbs for strength, and painted to match the manga.
 cover: 01.webp
 size: half
 order: 4
 draft: true
 ---
 
-Bringing Guido Mista's Stand to life for a JoJo's Bizarre Adventure cosplay. For this project, I wanted to create highly durable, dynamic props that could survive the wear and tear of a convention floor without sacrificing the iconic style of the manga and anime.
+Six small characters from *JoJo's Bizarre Adventure*, made as props for a cosplay. I wanted them durable enough to survive a convention floor without losing the style of the manga and anime.
 
 ![](01.webp)
 

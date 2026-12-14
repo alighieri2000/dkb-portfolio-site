@@ -51,3 +51,12 @@ Open: Dante has not yet retired the old standalone folders; until then, edit fro
 - No site content or code changed; HANDOFF's "Older copies" line was updated.
 
 Open: the clone on the second computer, if Dante still uses that machine for the site.
+
+## 2026-12-14 (later), Dante with Claude: copy pass
+
+- Dante: "i need copy that isnt confusing (like how i turned 'emma frost' niche reference to 'diamonds')." The rule that came out of it: a title says what the object is and what it does, with no franchise name; the franchise can appear once in the body.
+- The photos on most pages are Dante's own process boards with text baked in. The write-ups for Self-Illuminating Diamonds, Smoking Wearable Wound Prop and ARC Raiders Wasp were rewritten from the facts on those boards, with each note placed beside the board it describes. Spec lines were corrected to match the boards (the diamonds are clear PETG printed in single-wall mode, not vacuum formed).
+- Hidden pages got plain titles and new copy: Convention Booth Prize Game (`galactic-plinko`), Life-Sized Toy Knight Armor (`lego-knight`), Wearable Life-Size Prop, Built from Flat Panels (`cashout-station`), Six Posable Character Props (`six-bullets`). The first two still need photos.
+- Live page titles were left alone, except that Dante approved renaming ARC Raiders Wasp to Articulated Drone Kit. Nothing was published in this session; the three live pages change on Dante's next Publish.
+
+Open: Dante to review the copy, answer the comments left in the pages, and publish.
