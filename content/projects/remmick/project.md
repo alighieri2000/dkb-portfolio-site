@@ -3,13 +3,17 @@ title: Smoking Wearable Wound Prop
 subtitle: Scratch-made wearable special effects, with bespoke-fit accessories utilizing 3D scanning, sculpting, and printing.
 year: 2025
 client: Personal build
-role: Costume FX design and fabrication
+role: Costume, FX design, and fabrication
 materials: FDM prints, automotive filler, liquid latex, scar wax, silicone, stage blood, mini fog machine, PVC tubing
 tools: PolyCam, Maya, FDM printing
 summary: A costume head wound that smokes: part of a guitar lodged in the skull, modeled to fit a 3D scan of the wearer's head, printed, and fed by a hidden fog machine. Made for a costume of Remmick from Sinners (2025).
 cover: 07.webp
 focus: 50% 48%
 hover: rem.mp4
+cover_mode: clip
+slides: []
+slide_hold: 3
+slide_fade: 1
 size: half
 order: 2
 ---

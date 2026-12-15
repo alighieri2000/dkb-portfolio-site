@@ -41,6 +41,9 @@ Keys the build uses:
 | `links` | `Label | https://url ; Label | https://url`, rendered as buttons in the side panel |
 | `cover` | file name of the cover image (default `cover.*`); extension is ignored, any of jpg/jpeg/png/webp is found |
 | `hover` | file name of the hover clip (default `hover.*`); mp4 or webm become `<video>`, gif becomes `<img>` |
+| `cover_mode` | `clip` (default, existing hover video/GIF), `slideshow`, or `still` |
+| `slides` | JSON array of image filenames in playback order; slideshow needs at least two existing images |
+| `slide_hold`, `slide_fade` | seconds per fully visible image and per crossfade; defaults 3 and 1, maximum 60, hold minimum 0.1, fade minimum 0 |
 | `size` | `half`, `square` or `small` make a 1:1 half-width tile; anything else is full |
 | `focus` | `50% 30%`: which part of the cover (and its hover clip) stays in view when a frame crops it; written by the studio's Cover framing panel, applied as `object-position` |
 | `order` | sort key in the gallery, lowest first, ties broken by lowercase title; default 999 |
@@ -85,6 +88,8 @@ Tokens on `:root`: `--bg` (#f3f4f6), `--glint` (pink, orange, cyan gradient used
 - Breakpoints at 900 px (side panel moves under the gallery), 700 px and 640 px (single-column covers, smaller type). `prefers-reduced-motion` disables the clip fade and autoplay.
 
 ## assets/site.js
+
+- Cover slideshows (2026-12-14): chosen images crossfade on hover or keyboard focus; on touch screens they play at 60% visibility. Hold begins after transition completion. Images load and decode before appearing, broken images are skipped, and the cover remains the fallback. Playback stops on exit, blur, hidden tabs, and reduced motion. The studio's Cover animation selector offers slideshow, hover video/GIF, and still image; numbered image inputs set selection and order. Existing clip settings are retained when changing modes.
 
 - Hover clips: for each `.cover.has-motion`, on devices that can hover, `pointerenter` and focus load the clip (moving `data-src` to `src`) and play it; leave and blur stop it. On touch devices one IntersectionObserver with `rootMargin: 100%` starts loading a clip (`preload="auto"`) while it is still a screen away, and a second plays whichever cover is at least 60 percent visible and pauses it when it leaves. The `.playing` class (which fades the clip in over the still) is added for videos only on the `playing` event and removed on `waiting` and `pause`, so a slow or refused video never hides the still. A `play()` that rejects (iPhone Low Power Mode, Auto-Play Video Previews off, data savers) is queued and retried on the first `touchend`, `pointerup` or `keydown`. Reduced-motion users get stills only.
 - Write-up clips (`.gallery video.clip`): muted and inline, played at 50 percent visibility and paused when scrolled out. A pause the script did not cause marks the clip `data-manual`, and it is left alone from then on.

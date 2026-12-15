@@ -117,3 +117,8 @@ python -m pip install -r requirements.txt
 ```
 
 GitHub builds the site on its own servers, so none of this is needed for publishing, only for local previews.
+# Cover slideshows
+
+In the studio project editor, set **Cover animation** to **Image slideshow**. Number at least two uploaded images in playback order; leave unwanted images blank. Set **Hold each image** and **Crossfade duration** in seconds, then Save and Build. Hold time begins after each transition finishes. A zero-second transition makes a straight cut.
+
+The slideshow replaces the hover clip on the gallery cover. It plays on hover or keyboard focus, or while visible on phones. The regular cover appears when stopped and for visitors who prefer reduced motion. Select **Hover video / GIF** to switch back without losing the chosen clip. Publish when ready to put the changes on the live site.

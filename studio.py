@@ -81,7 +81,7 @@ def read_project(folder):
 
 def write_project(folder, meta, body):
     order = ["title", "subtitle", "year", "client", "developer", "role", "platform", "materials", "tools", "timeline",
-             "context", "awards", "summary", "links", "cover", "focus", "hero", "hover", "size", "order", "draft"]
+             "context", "awards", "summary", "links", "cover", "focus", "hero", "hover", "cover_mode", "slides", "slide_hold", "slide_fade", "size", "order", "draft"]
     keys = [k for k in order if meta.get(k)] + [k for k in meta if k not in order and meta.get(k)]
     fm = "\n".join(f"{k}: {meta[k]}" for k in keys)
     (folder / "project.md").write_text(f"---\n{fm}\n---\n\n{body.strip()}\n", encoding="utf-8")
@@ -380,6 +380,16 @@ def edit_page(d, slug, msg=""):
     cov = cover_of(folder, meta)
     hov = meta.get("hover", "hover").rsplit(".", 1)[0]
     cur_hover = next((p.name for p in clips if p.stem == hov), "")
+    import build
+    selected, hold, fade = build.slideshow_settings(meta, folder)
+    mode = meta.get("cover_mode", "clip")
+    modes = "".join(f'<option value="{value}"{" selected" if mode == value else ""}>{label}</option>'
+                    for value, label in [("clip", "Hover video / GIF"), ("slideshow", "Image slideshow"), ("still", "Still image")])
+    slide_choices = "".join(
+        f'<label style="display:flex;align-items:center;gap:12px"><img class="thumb" src="/files/{d}/{slug}/{urllib.parse.quote(p.name)}" alt="">'
+        f'<span style="flex:1">{html.escape(p.name)}</span><input aria-label="Slide order for {html.escape(p.name)}" '
+        f'type="number" min="1" step="1" style="width:85px" class="slide-order" data-name="{html.escape(p.name)}" '
+        f'value="{selected.index(p) + 1 if p in selected else ""}" placeholder="Skip"></label>' for p in imgs)
 
     def opts(items, current, none_label):
         o = [f'<option value="">{none_label}</option>']
@@ -409,6 +419,14 @@ def edit_page(d, slug, msg=""):
 <div class="grid">{fields}
 <div><label>Cover image (fills the gallery frame)</label><select name="cover">{opts(imgs, cov or "", "choose an image")}</select></div>
 <div><label>Hover clip (plays over the cover on hover)</label><select name="hover">{opts(clips, cur_hover, "none")}</select></div>
+<div><label for="cover-mode">Cover animation</label><select id="cover-mode" name="cover_mode">{modes}</select></div>
+<div class="full" id="slide-settings">
+<h2>Slideshow images</h2><p class="muted">Number the images in playback order. Leave an image blank to skip it. Choose at least two. Plays on hover or keyboard focus, and while visible on phones.</p>
+{slide_choices or '<p>Upload images below to create a slideshow.</p>'}
+<input type="hidden" name="slides" id="slides">
+<div class="grid"><div><label for="slide-hold">Hold each image (seconds)</label><input id="slide-hold" name="slide_hold" type="number" min="0.1" max="60" step="0.1" value="{hold:g}"></div>
+<div><label for="slide-fade">Crossfade duration (seconds)</label><input id="slide-fade" name="slide_fade" type="number" min="0" max="60" step="0.1" value="{fade:g}"></div></div>
+<p class="muted">Hold time starts after each crossfade finishes. Zero transition time makes a straight cut. The cover stays visible when playback stops.</p></div>
 <div><label>Size in the gallery</label><select name="size"><option value="full"{"" if meta.get("size", "").lower() in ("half", "square", "small") else " selected"}>Full width rectangle</option><option value="half"{" selected" if meta.get("size", "").lower() in ("half", "square", "small") else ""}>Half width square (two sit side by side)</option></select></div>
 <div><label>Order in the gallery (1 = first)</label><input type="number" name="order" value="{html.escape(meta.get("order", ""))}"></div>
 <div><label>Visibility</label><label style="font-size:15px;color:inherit"><input type="checkbox" name="draft" {"checked" if is_draft(meta) else ""}> Hide from the live site</label>
@@ -426,6 +444,14 @@ def edit_page(d, slug, msg=""):
 <div class="files">{''.join(tiles) or '<p class="muted">Nothing uploaded yet.</p>'}</div>
 <form method="post" action="/delete/{d}/{slug}" id="delf"><input type="hidden" name="name" id="delname"></form>
 <script>
+var modeSelect=document.getElementById('cover-mode');
+function slideSettings(){{document.getElementById('slide-settings').hidden=modeSelect.value!=='slideshow';}}
+modeSelect.addEventListener('change',slideSettings);slideSettings();
+document.getElementById('f').addEventListener('submit',function(e){{
+  var chosen=Array.from(document.querySelectorAll('.slide-order')).filter(function(el){{return Number(el.value)>0;}}).sort(function(a,b){{return Number(a.value)-Number(b.value);}});
+  if(modeSelect.value==='slideshow'&&chosen.length<2){{e.preventDefault();alert('Choose at least two slideshow images by numbering their order.');return;}}
+  document.getElementById('slides').value=JSON.stringify(chosen.map(function(el){{return el.dataset.name;}}));
+}});
 function ins(n){{var t=document.getElementById('body');var s=t.selectionStart;t.value=t.value.slice(0,s)+'\\n![]('+n+')\\n'+t.value.slice(s);t.focus();}}
 function del(n){{if(confirm('Delete '+n+' from this project folder?')){{document.getElementById('delname').value=n;document.getElementById('delf').submit();}}}}
 </script>"""
@@ -631,6 +657,13 @@ class Handler(BaseHTTPRequestHandler):
             folder = CONTENT / d / slug
             if parts[0] == "save":
                 meta, _ = read_project(folder)
+                import build
+                mode = fields.get("cover_mode", meta.get("cover_mode", "clip"))
+                slides, hold, fade = build.slideshow_settings(fields, folder)
+                if mode == "slideshow" and len(slides) < 2:
+                    return self.send_html(edit_page(d, slug, "Nothing saved. Choose at least two slideshow images."))
+                meta.update(cover_mode=mode if mode in ("clip", "slideshow", "still") else "clip",
+                            slides=json.dumps([p.name for p in slides]), slide_hold=f"{hold:g}", slide_fade=f"{fade:g}")
                 for k, _label in FIELDS:
                     meta[k] = fields.get(k, "").strip()
                 meta["summary"] = fields.get("summary", "").strip()

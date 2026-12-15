@@ -1,3 +1,76 @@
+// Cover slideshows keep the outgoing image opaque while the incoming image fades over it.
+(function () {
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var hover = window.matchMedia('(hover: hover)').matches;
+  document.querySelectorAll('.cover.has-slideshow').forEach(function (cover) {
+    var box = cover.querySelector('.slideshow'), slides = Array.from(box.querySelectorAll('.slide'));
+    var hold = Number(box.dataset.hold) * 1000, fade = Number(box.dataset.fade) * 1000;
+    var timer, run = 0, active = false, visible = false, inside = false, focused = false;
+    function ready(img) {
+      if (img.dataset.src) {
+        img.loading = 'eager';
+        img.srcset = img.dataset.srcset; img.src = img.dataset.src;
+        delete img.dataset.src; delete img.dataset.srcset;
+      }
+      return img.decode().then(function () { return true; }, function () { return false; });
+    }
+    function stop() {
+      active = false; run++; clearTimeout(timer); cover.classList.remove('sliding');
+      slides.forEach(function (img) { img.style.transition = 'none'; img.style.opacity = 0; });
+    }
+    async function start() {
+      if (active) return;
+      active = true;
+      var token = ++run, current = -1;
+      for (var i = 0; i < slides.length; i++) {
+        var ok = await ready(slides[i]);
+        if (token !== run) return;
+        if (ok) { current = i; break; }
+      }
+      if (current < 0) { stop(); return; }
+      slides[current].style.opacity = 1; slides[current].style.zIndex = 0;
+      cover.classList.add('sliding');
+      async function next() {
+        var target = -1;
+        for (var offset = 1; offset < slides.length; offset++) {
+          var index = (current + offset) % slides.length;
+          var loaded = await ready(slides[index]);
+          if (token !== run) return;
+          if (loaded) { target = index; break; }
+        }
+        if (target < 0) return;
+        var incoming = slides[target], outgoing = slides[current];
+        incoming.style.transition = 'none'; incoming.style.opacity = 0; incoming.style.zIndex = 1;
+        outgoing.style.zIndex = 0;
+        void incoming.offsetWidth;
+        incoming.style.transition = 'opacity ' + fade + 'ms linear'; incoming.style.opacity = 1;
+        timer = setTimeout(function () {
+          if (token !== run) return;
+          outgoing.style.transition = 'none'; outgoing.style.opacity = 0;
+          incoming.style.zIndex = 0; current = target;
+          timer = setTimeout(next, hold);
+        }, fade);
+      }
+      timer = setTimeout(next, hold);
+    }
+    function sync() {
+      if (!reduced.matches && !document.hidden && (hover ? inside || focused : visible || focused)) start();
+      else stop();
+    }
+    cover.addEventListener('pointerenter', function () { inside = true; sync(); });
+    cover.addEventListener('pointerleave', function () { inside = false; sync(); });
+    cover.addEventListener('focus', function () { focused = true; sync(); });
+    cover.addEventListener('blur', function () { focused = false; sync(); });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        visible = entries[0].intersectionRatio >= 0.6; sync();
+      }, {threshold: [0, 0.6, 1]}).observe(cover);
+    }
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', sync);
+  });
+})();
+
 // Covers: play the hover clip (video or gif) on hover; on touch screens, play whichever cover
 // is mostly on screen. Clips load only when first needed, so the page stays light.
 (function () {

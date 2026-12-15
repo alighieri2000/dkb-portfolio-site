@@ -60,3 +60,15 @@ Open: the clone on the second computer, if Dante still uses that machine for the
 - Live page titles were left alone, except that Dante approved renaming ARC Raiders Wasp to Articulated Drone Kit. Nothing was published in this session; the three live pages change on Dante's next Publish.
 
 Open: Dante to review the copy, answer the comments left in the pages, and publish.
+
+## 2026-12-14, Dante with Codex: bracelet draft
+
+- Added Resin Costume Bracelet at `content/projects/costume-bracelet/` from the prepared copy, with the supplied photo as its cover and body image.
+- Set `draft: true`, order 8, and a half-width tile. Unknown dimensions, timeline, and process details remain omitted with a comment for follow-up.
+- Added locally for studio review; not published.
+
+## 2026-12-14, Dante with Codex: cover slideshow option
+
+- Added a Cover animation selector to the project editor, with numbered image selection and separate hold/crossfade duration fields in seconds.
+- Slideshow covers crossfade on hover/focus and while visible on touch screens. Existing hover clips remain the default; still images are also selectable. Reduced-motion visitors see the cover.
+- Added build/editor regression checks and playback lifecycle checks. Local draft build passes. No project was switched to slideshow automatically, and nothing was published.

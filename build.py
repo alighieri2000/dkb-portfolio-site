@@ -10,7 +10,7 @@ content/techart/) and gets its own gallery page; the first section is the home p
 is a folder with a project.md (a few "key: value" lines between --- markers, then the write-up in
 Markdown) plus its images. See README.md.
 """
-import html, json, re, shutil, sys, webbrowser
+import html, json, math, re, shutil, sys, webbrowser
 from pathlib import Path
 
 
@@ -62,6 +62,26 @@ def find(folder, stem, exts):
         if p.exists():
             return p
     return None
+
+
+def slideshow_settings(meta, folder):
+    try:
+        names = json.loads(meta.get("slides", "[]"))
+    except (ValueError, TypeError):
+        names = []
+    paths = []
+    for name in names if isinstance(names, list) else []:
+        if (isinstance(name, str) and Path(name).name == name
+                and Path(name).suffix.lower() in IMG_EXT and (folder / name).is_file()
+                and folder / name not in paths):
+            paths.append(folder / name)
+    def seconds(key, default, minimum):
+        try:
+            value = float(meta.get(key, default))
+            return max(minimum, min(60, value)) if math.isfinite(value) else default
+        except (ValueError, TypeError):
+            return default
+    return paths, seconds("slide_hold", 3, 0.1), seconds("slide_fade", 1, 0)
 
 
 # ----------------------------------------------------------------- images
@@ -290,6 +310,11 @@ def build(include_drafts=False):
             out.mkdir(exist_ok=True)
             made, ratio = variants(cover, out / "_img", COVER_WIDTHS)
             motion = find(folder, meta.get("hover", "hover").rsplit(".", 1)[0], MOTION_EXT.keys())
+            mode = meta.get("cover_mode", "clip")
+            slides, hold, fade = slideshow_settings(meta, folder)
+            slideshow = mode == "slideshow" and len(slides) >= 2
+            if mode != "clip":
+                motion = None
             motion_html = ""
             pos = focus_pos(meta)
             pos_style = f' style="object-position:{pos}"' if pos else ""
@@ -299,11 +324,19 @@ def build(include_drafts=False):
                     motion_html = f'<video class="motion" muted loop playsinline preload="none"{pos_style} data-src="{meta["slug"]}/{motion.name}"></video>'
                 else:
                     motion_html = f'<img class="motion"{pos_style} data-src="{meta["slug"]}/{motion.name}" alt="">'
+            if slideshow:
+                images = []
+                for slide in slides:
+                    smade, sratio = variants(slide, out / "_img", COVER_WIDTHS)
+                    images.append(picture(smade, sratio, meta["slug"] + "/_img", cls="slide", pos=pos)
+                                  .replace(' src=', ' data-src=').replace(' srcset=', ' data-srcset='))
+                motion_html = (f'<div class="slideshow" aria-hidden="true" data-hold="{hold:g}" '
+                               f'data-fade="{fade:g}">{"".join(images)}</div>')
             sub = html.escape(meta.get("subtitle", ""))
             line = " · ".join(html.escape(meta[k]) for k in ("year", "materials", "platform") if meta.get(k))
             size = "half" if meta.get("size", "").lower() in ("half", "square", "small") else "full"
             covers.append(
-                f'<a class="cover {size}{" has-motion" if motion else ""}{" is-hidden" if meta["draft"] else ""}" href="{meta["slug"]}/" style="--i:{i}"><div class="frame">'
+                f'<a class="cover {size}{" has-motion" if motion else ""}{" has-slideshow" if slideshow else ""}{" is-hidden" if meta["draft"] else ""}" href="{meta["slug"]}/" style="--i:{i}"><div class="frame">'
                 + ('<span class="hidden-badge">Hidden from live site</span>' if meta["draft"] else "")
                 + picture(made, ratio, meta["slug"] + "/_img", "", "still", eager=(i == 0), sizes="50vw" if size == "half" else "100vw", pos=pos) + motion_html
                 + f'<span class="label"><span class="num">{i + 1:02d}</span><span class="t"><strong>{html.escape(meta["title"])}</strong>'

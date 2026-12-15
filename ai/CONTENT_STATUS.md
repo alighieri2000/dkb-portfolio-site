@@ -14,6 +14,7 @@ As of 2026-11-10. Update when photos or real write-ups land. Titles are Dante's;
 | arc-wasp | Articulated Drone Kit (was ARC Raiders Wasp until 2026-12-14) | 5 | full | 01.webp | none | 50% 39% | live | cleaner cover if Dante still wants one |
 | lego-knight | Life-Sized LEGO Knight | 6 | full | none | none | none | draft | cover (best on-set shot worn) and process photos |
 | galactic-plinko | Galactic Couture PLINKO | 7 | full | none | none | none | draft | cover (sharp product angle), LED detail, printed parts, booth photo |
+| costume-bracelet | Resin Costume Bracelet | 8 | half | cover.png | none | none | draft (added 2026-12-14) | dimensions, timeline, and confirmed fabrication process |
 
 Media files per folder (2026-11-10): emma-frost 10, remmick 9, bloodhound 11, cashout-station 4, six-bullets 8, arc-wasp 12; lego-knight and galactic-plinko have only project.md. Original, larger versions of re-encoded clips are kept in the git-ignored `source-media/<slug>/` folder on the OneDrive computer only.
 

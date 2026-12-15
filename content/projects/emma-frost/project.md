@@ -2,12 +2,16 @@
 title: Self-Illuminating Diamonds
 subtitle: Lights and dichroic film illuminate inner 3D printed facets for a magical, wearable effect
 year: 2026
-role: Design and fabrication
+role: Design and fabrication of full costume
 materials: Clear PETG printed in single-wall mode, dichroic film, lights, 3D-printed shoulder armor, EVA foam, stretch fabric
 tools: Single-wall 3D printing, Cricut, sewing
 summary: An Emma Frost costume centered on a custom faceted diamond look: 3D printed PETG gems, dichroic-film accents, and an EVA-foam + spandex custom garment form.
 cover: FrostMain2.png
 hover: brightDiamonds.mp4
+cover_mode: clip
+slides: []
+slide_hold: 3
+slide_fade: 1
 size: half
 order: 1
 ---
