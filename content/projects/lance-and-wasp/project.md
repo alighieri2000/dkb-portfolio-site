@@ -16,7 +16,6 @@ slide_hold: 0.7
 slide_fade: 0.2
 size: half
 order: 5
-draft: true
 ---
 
 A life-sized drone on the end of a selfie stick, with rotors that spin and lights wired in.
