@@ -69,7 +69,7 @@ textarea.short{min-height:84px;font:inherit}
 .fr{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#6b727b}
 .fr .box{position:relative;overflow:hidden;border-radius:4px;background:#e8eaee;cursor:grab;touch-action:none;outline:1px solid #c9ced5}
 .fr .box img,.fr .box video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;user-select:none;pointer-events:none;max-width:none}
-.fr.w2 .box{width:440px;max-width:100%;aspect-ratio:2/1} .fr.w1 .box{width:210px;aspect-ratio:1/1} .fr.w45 .box{width:168px;aspect-ratio:4/5}
+.fr.w2 .box{width:440px;max-width:100%;aspect-ratio:5/2} .fr.w1 .box{width:300px;max-width:100%;aspect-ratio:16/9} .fr.w43 .box{width:224px;aspect-ratio:4/3} .fr.w11 .box{width:168px;aspect-ratio:1/1}
 @media (max-width:760px){.grid{grid-template-columns:1fr}}
 """
 
@@ -277,9 +277,10 @@ FRAMING = r"""<div class="full"><label for="fz-pick">Cover framing. Every cover 
 <button type="button" class="btn" id="fz-reset">Reset this image</button>
 <span class="muted" id="fz-read"></span></div>
 <div class="framing" id="framing">
-<div class="fr w2"><div class="box"></div><span>Full-width cover, desktop (2:1)</span></div>
-<div class="fr w1"><div class="box"></div><span>Half-width cover (square)</span></div>
-<div class="fr w45"><div class="box"></div><span>Full-width cover, phone (4:5)</span></div></div>
+<div class="fr w2"><div class="box"></div><span>Full row (5:2)</span></div>
+<div class="fr w1"><div class="box"></div><span>Half, two to a row (16:9)</span></div>
+<div class="fr w43"><div class="box"></div><span>Third, three to a row; halves and thirds on phones (4:3)</span></div>
+<div class="fr w11"><div class="box"></div><span>Full row on phones (square)</span></div></div>
 <input type="hidden" name="framing" id="fz-data" value="{}"></div>
 <script>
 (function(){
@@ -366,6 +367,37 @@ FRAMING = r"""<div class="full"><label for="fz-pick">Cover framing. Every cover 
 </script>"""
 
 
+SIZE_LABELS = [("third", "Third: three to a row"), ("half", "Half: two to a row"), ("full", "Full: the whole row")]
+
+
+def size_options(meta):
+    import build
+    chosen = build.cover_size(meta)
+    return "".join(f'<option value="{v}"{" selected" if v == chosen else ""}>{label}</option>' for v, label in SIZE_LABELS)
+
+
+def gallery_rows(listed):
+    """Where each project lands on the live gallery: {folder name: (row number, size drawn, size chosen)}.
+    Hidden projects and projects without a cover are not on the live site, so they are left out."""
+    import build
+    live = [(folder, meta) for folder, meta in listed if not is_draft(meta) and cover_of(folder, meta)]
+    chosen = [build.cover_size(meta) for _, meta in live]
+    out, at = {}, 0
+    for number, row in enumerate(build.pack_rows(chosen), 1):
+        for drawn in row:
+            out[live[at][0].name] = (number, drawn, chosen[at])
+            at += 1
+    return out
+
+
+def row_cell(place):
+    if not place:
+        return '<span class="muted">not shown</span>'
+    number, drawn, chosen = place
+    note = f' <span class="warn">widened from {chosen} to fill the row</span>' if drawn != chosen else ""
+    return f"Row {number} · {drawn}{note}"
+
+
 def framing_block(d, slug, meta, folder):
     import build
     frames = {name: [round(x, 1), round(y, 1), round(z, 2)] for name, (x, y, z) in build.framing_settings(meta, folder).items()}
@@ -392,16 +424,19 @@ def index_page(msg=""):
     tables = []
     for d, sec in secs.items():
         rows = []
-        for folder, meta in projects(d):
+        listed = projects(d)
+        places = gallery_rows(listed)
+        for folder, meta in listed:
             cov = cover_of(folder, meta)
             thumb = f'<img class="thumb" src="/files/{d}/{folder.name}/{cov}" alt="">' if cov else '<div class="thumb"></div>'
             state = status_label(d, folder, meta, cov)
             rows.append(f'<tr><td>{thumb}</td><td><a href="/edit/{d}/{folder.name}"><strong>{html.escape(meta.get("title", folder.name))}</strong></a>'
                         f'<br><span class="muted">{html.escape(meta.get("subtitle", ""))}</span></td><td>{html.escape(meta.get("order", ""))}</td>'
+                        f'<td>{row_cell(places.get(folder.name))}</td>'
                         f'<td>{state}</td><td>{"cover" if cov else "<strong>no cover</strong>"}</td></tr>')
         pv = "/preview/" + (sec["path"] + "/" if sec["path"] else "")
         tables.append(f'<h2>{html.escape(sec["title"])} <a class="btn" href="{pv}" target="_blank" style="font-size:13px;margin-left:8px">Preview this gallery</a></h2>'
-                      f'<table><tr><th></th><th>Project</th><th>Order</th><th>Live site</th><th>Cover</th></tr>{"".join(rows) or "<tr><td colspan=5 class=muted>No projects yet.</td></tr>"}</table>')
+                      f'<table><tr><th></th><th>Project</th><th>Order</th><th>Row on the live site</th><th>Live site</th><th>Cover</th></tr>{"".join(rows) or "<tr><td colspan=6 class=muted>No projects yet.</td></tr>"}</table>')
     sec_opts = "".join(f'<option value="{d}">{html.escape(s["title"])}</option>' for d, s in secs.items())
     body = f"""<h1>Site studio</h1>
 <div class="bar"><form method="post" action="/build"><button class="btn">Build and preview</button></form>
@@ -418,7 +453,7 @@ def index_page(msg=""):
 <div><label>Title</label><input type="text" name="title" required></div>
 <div><label>Folder name (lowercase, hyphens; becomes the web address)</label><input type="text" name="slug" pattern="[a-z0-9][a-z0-9-]*" required placeholder="emma-frost"></div>
 <div class="full" style="margin-top:12px"><button class="btn primary">Create as draft</button></div></form>
-<p class="muted" style="margin-top:28px">Lowest order number shows first in its gallery. A hidden project stays off the live site. It still appears in Preview, dimmed with a yellow tag, so you can keep working on it.</p>"""
+<p class="muted" style="margin-top:28px">Lowest order number shows first in its gallery. Each project has a size: a third (three to a row), a half (two to a row) or a full row. Mix them to shape the page; rows always fill. A hidden project stays off the live site. It still appears in Preview, dimmed with a yellow tag, so you can keep working on it.</p>"""
     return page("Projects", body)
 
 
@@ -478,8 +513,9 @@ def edit_page(d, slug, msg=""):
 <input type="hidden" name="slides" id="slides">
 <div class="grid"><div><label for="slide-hold">Hold each image (seconds)</label><input id="slide-hold" name="slide_hold" type="number" min="0.1" max="60" step="0.1" value="{hold:g}"></div>
 <div><label for="slide-fade">Crossfade duration (seconds)</label><input id="slide-fade" name="slide_fade" type="number" min="0" max="60" step="0.1" value="{fade:g}"></div></div>
-<p class="muted">Hold time starts after each crossfade finishes. Zero transition time makes a straight cut. The cover stays visible when playback stops.</p></div>
-<div><label>Size in the gallery</label><select name="size"><option value="full"{"" if meta.get("size", "").lower() in ("half", "square", "small") else " selected"}>Full width rectangle</option><option value="half"{" selected" if meta.get("size", "").lower() in ("half", "square", "small") else ""}>Half width square (two sit side by side)</option></select></div>
+<p class="muted">With a mouse, the change to the second image starts at once, because the first image is already showing as the cover. Hold time starts after each crossfade finishes. Zero transition time makes a straight cut. The cover stays visible when playback stops.</p></div>
+<div><label>Size in the gallery</label><select name="size">{size_options(meta)}</select>
+<span class="muted" style="font-size:13px">Rows always fill. A row that comes up short is widened to fit: two thirds become halves, and a cover left alone takes the whole row. The project list shows each row.</span></div>
 <div><label>Order in the gallery (1 = first)</label><input type="number" name="order" value="{html.escape(meta.get("order", ""))}"></div>
 <div><label>Visibility</label><label style="font-size:15px;color:inherit"><input type="checkbox" name="draft" {"checked" if is_draft(meta) else ""}> Hide from the live site</label>
 <span class="muted" style="font-size:13px">Save, then Publish, to change the live site. Preview always shows hidden projects, tagged.</span></div>
@@ -543,14 +579,27 @@ def apply_site_fields(site, fields):
         site["name"] = name
     site["description"] = one_line(fields.get("description", ""))
     site["email"] = one_line(fields.get("email", ""))
+    if fields.get("autoplay"):
+        site["autoplay"] = True
+    else:
+        site.pop("autoplay", None)
     secs = site.get("sections") or []
+    small_line_bad = []
     for i, sec in enumerate(secs):
         for k in ("headline", "intro", "where"):
             sec[k] = one_line(fields.get(f"sec{i}_{k}", ""))
+        if f"sec{i}_where_link" in fields:  # a form from before this field existed changes nothing stored
+            target = normalize_link(one_line(fields[f"sec{i}_where_link"]))
+            if not target:
+                sec.pop("where_link", None)
+            elif LINK_OK.match(target):
+                sec["where_link"] = target
+            else:
+                small_line_bad.append("small line link: " + target)
         title = one_line(fields.get(f"sec{i}_title", ""))
         if len(secs) > 1 and title:
             sec["title"] = title
-    links, bad = [], []
+    links, bad = [], small_line_bad
     for line in fields.get("links", "").splitlines():
         if not line.strip():
             continue
@@ -579,6 +628,7 @@ def site_page(msg="", site=None, links=None):
 <div class="full"><label>Big headline</label><textarea class="short" name="sec{i}_headline">{esc(sec.get("headline"))}</textarea></div>
 <div class="full"><label>Paragraph under the headline</label><textarea class="short" name="sec{i}_intro">{esc(sec.get("intro"))}</textarea></div>
 <div class="full"><label>Small line below that (location, availability)</label><input type="text" name="sec{i}_where" value="{esc(sec.get("where"))}"></div>
+<div class="full"><label>Make the small line a link to (optional: an email address or a web address)</label><input type="text" name="sec{i}_where_link" value="{esc(sec.get("where_link"))}"></div>
 </div>""")
     body = f"""<div class="bar"><a class="btn" href="/">All projects</a></div>
 <h1>Header and site text</h1>
@@ -592,6 +642,10 @@ def site_page(msg="", site=None, links=None):
 <div class="full"><label>Description (shown in search results and link previews, not on the page)</label><textarea class="short" name="description">{esc(site.get("description"))}</textarea></div>
 </div>
 {''.join(blocks)}
+<h2>Cover playback</h2>
+<label style="font-size:15px;color:inherit"><input type="checkbox" name="autoplay" {"checked" if site.get("autoplay") else ""}> Play covers by themselves, one after another</label>
+<span class="muted" style="font-size:13px">Off: on a computer, a cover's clip or slideshow plays only while the mouse is on it, so visitors see the cover images you chose.
+On: the covers on screen take turns playing, and the mouse still takes over. Phones play a cover as it scrolls into view either way.</span>
 <div style="margin-top:18px"><button class="btn primary">Save</button> <button class="btn" name="then" value="preview">Save and preview</button>
 <span class="muted">The live site changes when you press Publish on the project list.</span></div>
 </form>"""
@@ -617,6 +671,7 @@ class Handler(BaseHTTPRequestHandler):
         ctype = mimetypes.guess_type(str(path))[0] or "application/octet-stream"
         data = path.read_bytes()
         self.send_response(200); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")  # the preview always shows the files as they are now
         self.end_headers(); self.wfile.write(data)
 
     def target(self, d, slug):
@@ -736,7 +791,7 @@ class Handler(BaseHTTPRequestHandler):
                            if (round(x, 1), round(y, 1), round(z, 2)) != default}
                     meta["framing"] = json.dumps(own) if own else ""
                 meta["order"] = fields.get("order", "").strip()
-                meta["size"] = "half" if fields.get("size") == "half" else ""
+                meta["size"] = fields.get("size") if fields.get("size") in ("half", "third") else ""
                 meta["draft"] = "true" if fields.get("draft") else ""
                 write_project(folder, meta, fields.get("body", "").replace("\r\n", "\n"))
                 return self.redirect(f"/edit/{d}/{slug}?msg=" + urllib.parse.quote("Saved here. The live site changes when you press Publish on the project list."))

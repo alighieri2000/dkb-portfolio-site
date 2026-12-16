@@ -1,6 +1,6 @@
 {
   "name": "Dante Cameron",
-  "description": "New York local artist and fabricator: props, costumes, and installations from digital model to finished object.",
+  "description": "Props, costumes, and installations. Full stack fabrication from concept, to prototype, to reality.",
   "email": "dantexcameron@gmail.com",
   "copyright_year": "2026",
   "deploy": {
@@ -12,9 +12,10 @@
       "dir": "projects",
       "path": "",
       "title": "Fabrication",
-      "headline": "Props, costumes, and installations, from digital model to finished object.",
-      "intro": "New York local 3D artist and fabricator with a decade of experience. Expert 3D printing, mold making, and anything else a project needs to go from concept to reality.",
-      "where": "Send a message via email for inquiries and quotes."
+      "headline": "Full stack fabrication: props, costumes, and installations.",
+      "intro": "Fabricator and 3D artist in New York. Modeling, scanning, printing, prototyping, finishing, and electronics, from concept to finished object.",
+      "where": "Send a message via email for inquiries and quotes.",
+      "where_link": "mailto:dantexcameron@gmail.com"
     }
   ],
   "links": [

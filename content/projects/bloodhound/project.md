@@ -10,7 +10,8 @@ summary: Bloodhound's Whistling Winter skin from Apex Legends, modeled from leak
 cover: 01.webp
 focus: 50% 20%
 hover: hover.gif
-order: 3
+size: third
+order: 7
 ---
 
 Bringing Bloodhound's festive "Whistling Winter" skin from Apex Legends into the real world required a mixed-media approach, blending digital design techniques with traditional crafting, sewing, and electronics.

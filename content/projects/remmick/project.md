@@ -14,8 +14,8 @@ cover_mode: clip
 slides: []
 slide_hold: 3
 slide_fade: 1
-size: half
-order: 2
+size: third
+order: 3
 ---
 
 A head wound you can wear, with real smoke coming out of it.

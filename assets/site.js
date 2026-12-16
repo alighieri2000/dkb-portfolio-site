@@ -5,7 +5,10 @@
   document.querySelectorAll('.cover.has-slideshow').forEach(function (cover) {
     var box = cover.querySelector('.slideshow'), slides = Array.from(box.querySelectorAll('.slide'));
     var hold = Number(box.dataset.hold) * 1000, fade = Number(box.dataset.fade) * 1000;
-    var timer, run = 0, active = false, visible = false, inside = false, focused = false;
+    var timer, run = 0, active = false, visible = false, inside = false, focused = false, spot = false;
+    // Is the first slide the same picture that is already showing as the cover?
+    var still = cover.querySelector('.still');
+    var firstIsCover = !!(still && still.getAttribute && slides.length > 1 && slides[0].dataset.src === still.getAttribute('src'));
     function ready(img) {
       if (img.dataset.src) {
         img.loading = 'eager';
@@ -51,19 +54,26 @@
           timer = setTimeout(next, hold);
         }, fade);
       }
-      timer = setTimeout(next, hold);
+      // With a mouse, the visitor was already looking at the cover when the slideshow began, so
+      // holding on that same picture is dead time: begin the change to the next one at once. A
+      // touch screen starts the slideshow as the cover scrolls into view, so there it keeps its hold.
+      timer = setTimeout(next, hover && firstIsCover && current === 0 ? 0 : hold);
     }
     function sync() {
-      if (!reduced.matches && !document.hidden && (hover ? inside || focused : visible || focused)) start();
+      if (!reduced.matches && !document.hidden && (hover ? inside || focused || spot : visible || focused)) start();
       else stop();
     }
+    cover.addEventListener('spot', function (e) { spot = !!e.detail; sync(); });   // its turn in auto-play, below
     cover.addEventListener('pointerenter', function () { inside = true; sync(); });
     cover.addEventListener('pointerleave', function () { inside = false; sync(); });
     cover.addEventListener('focus', function () { focused = true; sync(); });
     cover.addEventListener('blur', function () { focused = false; sync(); });
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(function (entries) {
-        visible = entries[0].intersectionRatio >= 0.6; sync();
+        visible = entries[0].intersectionRatio >= 0.6;
+        // fetch the second picture once the cover shows at all, so the first change is not kept waiting
+        if (entries[0].intersectionRatio > 0 && slides[1]) ready(slides[1]);
+        sync();
       }, {threshold: [0, 0.6, 1]}).observe(cover);
     }
     document.addEventListener('visibilitychange', sync);
@@ -138,6 +148,11 @@
       c.addEventListener("pointerleave", function () { stop(c); });
       c.addEventListener("focus", function () { play(c); });
       c.addEventListener("blur", function () { stop(c); });
+      // its turn in auto-play (below); a cover the visitor is on keeps playing when the turn ends
+      c.addEventListener("spot", function (e) {
+        if (e.detail) play(c);
+        else if (!c.matches(":hover") && document.activeElement !== c) stop(c);
+      });
     });
   } else if ("IntersectionObserver" in window) {
     // Start fetching a clip while its cover is still a screen away, so it is buffered by the time
@@ -152,6 +167,62 @@
     }, { threshold: [0, 0.6, 1] });
     covers.forEach(function (c) { warm.observe(c); io.observe(c); });
   }
+})();
+
+// Auto-play, off unless the studio's "Play covers by themselves" box is ticked (the build then
+// marks the gallery with data-autoplay). On a computer, the covers on screen take turns: one plays
+// its clip or slideshow, then the next. Putting the mouse on any cover hands control back to the
+// visitor, and the turns pick up again once the mouse leaves. Touch screens are left alone, since
+// they already play whichever cover is on screen.
+(function () {
+  var grid = document.querySelector(".covers[data-autoplay]");
+  if (!grid || !("IntersectionObserver" in window) || !window.matchMedia("(hover: hover)").matches) return;
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var covers = Array.prototype.slice.call(grid.querySelectorAll(".cover.has-motion, .cover.has-slideshow"));
+  if (!covers.length) return;
+  var seen = [], current = null, last = -1, timer = null, hovering = false;
+
+  function spot(cover, on) { cover.dispatchEvent(new CustomEvent("spot", { detail: on })); }
+  // How long a cover keeps its turn: a slideshow gets one pass through its pictures, a clip 5 seconds.
+  function turn(cover) {
+    var box = cover.querySelector(".slideshow");
+    if (!box) return 5000;
+    var each = (Number(box.dataset.hold) + Number(box.dataset.fade)) * 1000;
+    return Math.max(3000, Math.min(9000, each * box.querySelectorAll(".slide").length));
+  }
+  function step() {
+    clearTimeout(timer); timer = null;
+    var next = null;
+    if (!hovering && !document.hidden && !reduced.matches) {
+      for (var n = 1; n <= covers.length && !next; n++) {
+        var i = (last + n) % covers.length;
+        if (seen.indexOf(covers[i]) >= 0) { next = covers[i]; last = i; }
+      }
+    }
+    if (next !== current) {
+      if (current) spot(current, false);
+      current = next;
+      if (current) spot(current, true);
+    }
+    if (current) timer = setTimeout(step, turn(current));
+  }
+  function wake() { if (!current && !timer) timer = setTimeout(step, 700); }
+
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      var at = seen.indexOf(e.target);
+      if (e.intersectionRatio >= 0.6) { if (at < 0) seen.push(e.target); }
+      else if (at >= 0) seen.splice(at, 1);
+    });
+    if (current && seen.indexOf(current) < 0) step(); else wake();
+  }, { threshold: [0, 0.6, 1] });
+  covers.forEach(function (c) { io.observe(c); });
+  Array.prototype.forEach.call(grid.querySelectorAll(".cover"), function (c) {
+    c.addEventListener("pointerenter", function () { hovering = true; step(); });
+    c.addEventListener("pointerleave", function () { hovering = false; wake(); });
+  });
+  document.addEventListener("visibilitychange", function () { document.hidden ? step() : wake(); });
+  reduced.addEventListener("change", function () { reduced.matches ? step() : wake(); });
 })();
 
 // Clips inside a write-up: play silently while on screen, pause when scrolled past. The

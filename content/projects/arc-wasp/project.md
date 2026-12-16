@@ -13,8 +13,8 @@ cover_mode: slideshow
 slides: ["01.webp", "image-1-.png", "FlatBed.png", "IMG_9437.jpg"]
 slide_hold: 0.7
 slide_fade: 0.2
-size: half
-order: 5
+size: third
+order: 6
 ---
 
 A buildable toy: a posable drone, designed to print on a hobby 3D printer.

@@ -14,8 +14,8 @@ cover_mode: slideshow
 slides: ["PlinkoMain.png", "Plinko.png", "PlinkoART.png", "PLINKOscan.png"]
 slide_hold: 0.7
 slide_fade: 0.2
-size: half
-order: 4
+size: third
+order: 1
 ---
 
 A prize-drop game for a convention table. The client had an off-the-shelf PLINKO board. I made the frame and graphics that turn it into part of their brand.

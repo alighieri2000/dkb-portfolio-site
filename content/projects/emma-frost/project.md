@@ -13,7 +13,7 @@ slides: []
 slide_hold: 3
 slide_fade: 1
 size: half
-order: 1
+order: 4
 ---
 
 Diamonds that light up from inside, worn on the shoulders of an Emma Frost costume.

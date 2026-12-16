@@ -14,14 +14,21 @@ cover_mode: slideshow
 slides: ["Frame-22.png", "Frame-21.png", "Frame-20.png", "Frame-23.png"]
 slide_hold: 0.8
 slide_fade: 0.2
-order: 3
+size: third
+order: 2
 ---
 
 Toy-brick knight armor scaled up for a child to wear, plus oversized props, made for a thesis spec commercial.
 
+![](Frame-23.png)
+
 ## What I made
 
 Child-sized knight armor, a life-sized plume, a sword, and a blaster, all inspired by LEGO knights.
+
+![](Frame-24.png)
+
+![](Frame-20.png) ![](Frame-21.png)
 
 ## From model to print
 
@@ -31,3 +38,5 @@ Child-sized knight armor, a life-sized plume, a sword, and a blaster, all inspir
 ## Finish
 
 Toy plastic is smooth, so the layer lines had to go. Each piece was sanded, seam-filled, primed, and airbrushed.
+
+![](Frame-22.png)

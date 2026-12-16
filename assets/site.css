@@ -1,5 +1,5 @@
-/* Layout: a light gallery. Home = an introduction, then one framed cover per project with its
-   plate (title, year, materials) under it. Project page = images scrolling on the left, a sticky
+/* Layout: a light gallery. Home = a short introduction, then one framed cover per project with
+   its plate (title and one line) set on the picture. Project page = images scrolling on the left, a sticky
    spec sheet on the right, like a museum label next to the object. */
 :root{
   --bg:#f3f4f6; --panel:#ffffff; --fg:#16181b; --muted:#6b727b; --line:#dcdfe4; --soft:#e8eaee;
@@ -33,20 +33,27 @@ img,video{display:block;max-width:100%}
 .top nav a{text-decoration:none;color:var(--muted)}
 .top nav a:hover,.top nav a[aria-current]{color:var(--fg)}
 
-/* home: introduction, then the covers */
-.intro-home{padding:clamp(36px,7vh,88px) var(--gutter) clamp(24px,4vh,48px);max-width:1200px}
-.intro-home h1{font-family:var(--display);font-weight:700;font-size:clamp(40px,7vw,104px);line-height:.95;letter-spacing:-.02em;margin:0;text-wrap:balance}
-.intro-home p{font-size:clamp(18px,1.9vw,24px);line-height:1.4;color:var(--muted);max-width:40ch;margin:22px 0 0;text-wrap:pretty}
-.intro-home .where{font-family:var(--mono);font-size:13px;color:var(--muted);margin-top:26px;letter-spacing:.04em}
+/* home: a short introduction, kept small so the first screen is mostly work. The headline sits
+   on the left; the paragraph and the small line sit beside it on the right. */
+.intro-home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px clamp(24px,4vw,56px);align-items:end;padding:clamp(14px,2.6vh,30px) var(--gutter) clamp(14px,2.4vh,26px)}
+.intro-home h1{grid-row:1 / span 2;font-family:var(--display);font-weight:700;font-size:clamp(24px,2.5vw,38px);line-height:1.04;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.intro-home p{font-size:clamp(15px,1.2vw,18px);line-height:1.4;color:var(--muted);max-width:56ch;margin:0;text-wrap:pretty}
+.intro-home .where{grid-column:2;font-family:var(--mono);font-size:13px;color:var(--muted);margin-top:4px;letter-spacing:.04em}
+.intro-home .where a{text-underline-offset:3px}
+.intro-home .where a:hover{color:var(--fg)}
 
-/* Covers: a two-column grid. A "full" project spans both columns as a 2:1 rectangle; a "half"
-   project is a square, so two halves sit side by side at exactly the height of one full. */
-.covers{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);padding:0 var(--gutter) clamp(28px,5vh,56px)}
-.cover{display:block;text-decoration:none;color:#fff;min-width:0}
-.cover.full{grid-column:1/-1}
+/* Covers: rows six units wide. A "third" takes two units, so three sit in a row; a "half" takes
+   three, so two sit side by side; a "full" takes the row. Rows of two are a little taller than
+   rows of three, which is what gives the page its rhythm. The build fills every row (see
+   pack_rows in build.py), so there are never gaps. */
+.covers{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--gap);padding:0 var(--gutter) clamp(28px,5vh,56px)}
+.cover{display:block;text-decoration:none;color:#fff;min-width:0;grid-column:span 6}
+.cover.half{grid-column:span 3}
+.cover.third{grid-column:span 2}
 .cover .frame{position:relative;overflow:hidden;border-radius:4px;background:var(--soft);isolation:isolate}
-.cover.full .frame{aspect-ratio:2/1}
-.cover.half .frame{aspect-ratio:1/1}
+.cover.full .frame{aspect-ratio:5/2}
+.cover.half .frame{aspect-ratio:16/9}
+.cover.third .frame{aspect-ratio:4/3}
 .cover .still,.cover .motion{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;aspect-ratio:auto!important}
 /* --z is a picture's own scale from its framing in project.md (1 fills the frame); it grows out of
    the picture's transform-origin, which the build sets to the same point as its object-position */
@@ -67,17 +74,32 @@ img,video{display:block;max-width:100%}
 .label > *{min-width:0}
 .label .num{font-family:var(--mono);font-size:12px;color:#d6dce1;padding-bottom:5px}
 .label .t{display:flex;flex-direction:column;overflow-wrap:anywhere}
-.label strong{font-family:var(--display);font-weight:700;font-size:clamp(26px,4vw,56px);line-height:1;letter-spacing:-.01em;text-wrap:balance}
-.cover.half .label strong{font-size:clamp(22px,2.6vw,36px)}
+.label strong{font-family:var(--display);font-weight:700;font-size:clamp(26px,3.4vw,48px);line-height:1;letter-spacing:-.01em;text-wrap:balance}
+.cover.half .label strong{font-size:clamp(21px,2.3vw,32px)}
+.cover.third .label strong{font-size:clamp(18px,1.8vw,26px)}
 .label em{font-style:normal;font-size:clamp(14px,1.3vw,18px);color:#e4e8ec;margin-top:7px;max-width:60ch}
-.cover.half .label em{font-size:clamp(13px,1.1vw,15px)}
+/* smaller covers carry the title and at most two lines under it, so the picture stays the point */
+.cover.half .label,.cover.third .label{grid-template-columns:1fr;left:clamp(12px,1.3vw,20px);right:clamp(12px,1.3vw,20px);bottom:clamp(11px,1.2vw,18px)}
+.cover.half .label em,.cover.third .label em{font-size:clamp(13px,1vw,15px);margin-top:5px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
 .label .meta{font-family:var(--mono);font-size:12px;color:#d6dce1;padding-bottom:5px;text-align:right;white-space:nowrap}
-.cover.half .label .meta,.cover.half .label .num{display:none}
+.cover.half .label .meta,.cover.half .label .num,.cover.third .label .meta,.cover.third .label .num{display:none}
 .cover:hover .label strong{background:var(--glint);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* tablets: two covers to a row, full covers still take the row; a later cover moves up to fill a
+   space an odd one would leave */
+@media (max-width:900px){
+  .intro-home{grid-template-columns:1fr}
+  .intro-home h1{grid-row:auto}
+  .intro-home .where{grid-column:1}
+  .covers{grid-auto-flow:dense}
+  .cover.third{grid-column:span 3}
+  .cover.half .frame,.cover.third .frame{aspect-ratio:4/3}
+  .cover.full .frame{aspect-ratio:2/1}
+}
+/* phones: one cover to a row */
 @media (max-width:640px){
   .covers{grid-template-columns:1fr}
-  .cover.full .frame{aspect-ratio:4/5}
-  .cover.half .frame{aspect-ratio:1/1}
+  .cover,.cover.half,.cover.third{grid-column:auto}
+  .cover.full .frame{aspect-ratio:1/1}
   .label{grid-template-columns:1fr}
   .label .num{display:none}
   .label .meta{text-align:left;white-space:normal}

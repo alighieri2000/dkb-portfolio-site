@@ -10,7 +10,7 @@ content/techart/) and gets its own gallery page; the first section is the home p
 is a folder with a project.md (a few "key: value" lines between --- markers, then the write-up in
 Markdown) plus its images. See README.md.
 """
-import html, json, math, re, shutil, sys, webbrowser
+import hashlib, html, json, math, re, shutil, sys, webbrowser
 from pathlib import Path
 
 
@@ -141,6 +141,40 @@ def frame_of(meta, framing, name):
     m = FOCUS.match(meta.get("focus", ""))
     x, y = (max(0.0, min(100.0, float(v))) for v in m.groups()) if m else (50.0, 50.0)
     return (x, y, 1.0)
+
+
+# Gallery rows are six units wide: a third takes two (three to a row), a half takes three (two to
+# a row), and a full cover takes the whole row.
+UNITS = {"third": 2, "half": 3, "full": 6}
+DESK_VW = {"third": 34, "half": 50, "full": 100}
+
+
+def cover_size(meta):
+    """The size chosen for a project's cover: third, half, or full when nothing else is set."""
+    value = str(meta.get("size", "")).strip().lower()
+    if value == "third":
+        return "third"
+    return "half" if value in ("half", "square", "small") else "full"
+
+
+def pack_rows(sizes):
+    """Lay covers out in rows without gaps. A row takes covers in order while they fit in six
+    units. A row that ends up short shares its width evenly instead: two thirds become halves, and
+    a cover left alone takes the whole row. Returns the rows, each a list of the sizes drawn."""
+    rows, row = [], []
+
+    def close():
+        if row:
+            fits = sum(UNITS[s] for s in row) == 6
+            rows.append(list(row) if fits else [{1: "full", 2: "half", 3: "third"}[len(row)]] * len(row))
+            row.clear()
+
+    for size in sizes:
+        if sum(UNITS[s] for s in row) + UNITS[size] > 6:
+            close()
+        row.append(size)
+    close()
+    return rows
 
 
 def frame_css(frame):
@@ -330,8 +364,11 @@ def build(include_drafts=False):
             parts.append(f'<a href="{html.escape(l["href"])}"{ext}>{html.escape(l["label"])}</a>')
         return "".join(parts)
 
+    # The stamp changes whenever the styles or the script change, so a browser that still holds the
+    # old files fetches the new ones with the new page instead of mixing the two.
+    stamp = hashlib.sha1((ROOT / "assets" / "site.css").read_bytes() + (ROOT / "assets" / "site.js").read_bytes()).hexdigest()[:8]
     common = dict(site_name=html.escape(site["name"]), site_description=html.escape(site.get("description", "")),
-                  email=html.escape(site.get("email", "")), year=str(site.get("copyright_year", "")))
+                  email=html.escape(site.get("email", "")), year=str(site.get("copyright_year", "")), v=stamp)
     project_tpl = (TPL / "project.html").read_text(encoding="utf-8")
     index_tpl = (TPL / "index.html").read_text(encoding="utf-8")
     total = 0
@@ -344,6 +381,7 @@ def build(include_drafts=False):
         projects = load_section(sec, include_drafts)
         nav = nav_for(sec)
         covers = []
+        drawn = [s for row in pack_rows([cover_size(p[0]) for p in projects]) for s in row]
         for i, (meta, body, folder, cover) in enumerate(projects):
             out = base / meta["slug"]
             out.mkdir(exist_ok=True)
@@ -356,11 +394,15 @@ def build(include_drafts=False):
                 motion = None
             motion_html = ""
             framing = framing_settings(meta, folder)
-            size = "half" if meta.get("size", "").lower() in ("half", "square", "small") else "full"
+            size = drawn[i]
 
             def sizes_for(frame):
-                # a zoomed picture is drawn larger than its frame, so ask for a sharper copy
-                return f"{math.ceil((50 if size == 'half' else 100) * frame[2])}vw"
+                # How wide the cover is drawn on a phone (one column), a tablet (two) and a computer.
+                # A zoomed picture is drawn larger than its frame, so ask for a sharper copy.
+                phone, tablet, desk = (math.ceil(v * frame[2]) for v in (100, 100 if size == "full" else 50, DESK_VW[size]))
+                steps = [f"(max-width:640px) {phone}vw"] if phone != tablet else []
+                steps += [f"(max-width:900px) {tablet}vw"] if tablet != desk else []
+                return ", ".join(steps + [f"{desk}vw"])
 
             if motion:
                 shutil.copy(motion, out / motion.name)
@@ -385,7 +427,7 @@ def build(include_drafts=False):
             covers.append(
                 f'<a class="cover {size}{" has-motion" if motion else ""}{" has-slideshow" if slideshow else ""}{" is-hidden" if meta["draft"] else ""}" href="{meta["slug"]}/" style="--i:{i}"><div class="frame">'
                 + ('<span class="hidden-badge">Hidden from live site</span>' if meta["draft"] else "")
-                + picture(made, ratio, meta["slug"] + "/_img", "", "still", eager=(i == 0), sizes=sizes_for(cframe), css=frame_css(cframe)) + motion_html
+                + picture(made, ratio, meta["slug"] + "/_img", "", "still", eager=(i < 3), sizes=sizes_for(cframe), css=frame_css(cframe)) + motion_html
                 + f'<span class="label"><span class="num">{i + 1:02d}</span><span class="t"><strong>{html.escape(meta["title"])}</strong>'
                 + (f"<em>{sub}</em>" if sub else "") + f'</span><span class="meta">{line}</span></span></div></a>')
 
@@ -410,10 +452,15 @@ def build(include_drafts=False):
             print(f"  {sec['dir']}/{meta['slug']}: ok{' (draft)' if meta['draft'] else ''}{' + hover' if motion else ''}")
             total += 1
 
+        where = html.escape(sec.get("where", ""))
+        if where and sec.get("where_link"):  # the small line can be a link, such as to an email address
+            ext = ' target="_blank" rel="noopener"' if sec["where_link"].startswith("http") else ""
+            where = f'<a href="{html.escape(sec["where_link"])}"{ext}>{where}</a>'
         (base / "index.html").write_text(
             fill(index_tpl, root=root_index, nav=nav, covers="\n".join(covers),
+                 covers_attr=" data-autoplay" if site.get("autoplay") else "",
                  headline=html.escape(sec.get("headline", "")), intro=html.escape(sec.get("intro", "")),
-                 where=html.escape(sec.get("where", "")), page_title=("" if not sec["path"] else html.escape(sec["title"]) + " · "), **common),
+                 where=where, page_title=("" if not sec["path"] else html.escape(sec["title"]) + " · "), **common),
             encoding="utf-8")
 
     (SITE / "404.html").write_text(fill((TPL / "404.html").read_text(encoding="utf-8"), root="/", nav=nav_for(None), **common), encoding="utf-8")

@@ -75,7 +75,7 @@ class FramingTests(unittest.TestCase):
         still = tag(page, 'class="still"')
         self.assertIn("transform-origin:50% 50%;--z:3", still)
         self.assertNotIn("object-position", still)
-        self.assertIn('sizes="150vw"', still)  # half-width cover, 50vw, at 3 times
+        self.assertIn('sizes="300vw"', still)  # a half alone in its row is widened to a full row, at 3 times
 
     def test_a_page_without_framing_builds_as_before(self):
         page = self.built({"title": "Sample", "cover": "one.png", "hover": "hover.mp4", "focus": "50% 20%"})

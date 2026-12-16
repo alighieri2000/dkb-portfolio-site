@@ -14,8 +14,8 @@ cover_mode: slideshow
 slides: ["bracelet3.png", "bracelet2.png", "bracelet1.png", "braceletBreakdown.png"]
 slide_hold: 0.7
 slide_fade: 0.2
-size: half
-order: 4
+size: third
+order: 8
 ---
 
 I made this bracelet for Galactic Couture, based on sparse reference images of the original Star Trek costume piece, using resin and 3D printing.
