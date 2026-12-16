@@ -41,3 +41,5 @@ The physical fabrication combines FDM 3D printing for the rigid pieces with EVA 
 
 ![](09.jpg)
 For the final touch, I wired micro LEDs with 3D printed diffusers directly into the mask, achieving their signature glowing eyes while maintaining visibility.
+
+![](hover.gif)

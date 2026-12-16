@@ -42,6 +42,8 @@ Then I ran light diffusion tests until the glow matched.
 
 ![](1.png)
 
+![](brightDiamonds.mp4)
+
 ## Shoulder armor
 
 The armor that carries the diamonds started from the in-game mesh too. I retopologized it, creased the edges before giving it thickness, and smoothed it for printing.

@@ -42,6 +42,8 @@ The guitar piece and the teeth are FDM prints. I built them up with automotive f
 
 A mini fog machine straps to the shoulder and feeds PVC tubing that runs up under the back of the wig. I perforated the tube by hand and put sponge over the holes to diffuse the smoke.
 
+![](rem.mp4)
+
 ![](05.webp)
 
 ## Skin

@@ -272,12 +272,20 @@ def render_body(md_text, folder, out_dir):
                 (out_dir / "_img").mkdir(parents=True, exist_ok=True)
                 shutil.copy(path, out_dir / "_img" / path.name)
                 if MOTION_EXT[ext] == "video":
+                    # A clip is never drawn larger than its own pixels: a small video stretched
+                    # across a wide screen goes soft and can end up taller than the window.
                     dims = mp4_size(path) if ext == ".mp4" else None
-                    ar = f' style="aspect-ratio:{dims[0]} / {dims[1]}"' if dims else ""
+                    ar = f' style="aspect-ratio:{dims[0]} / {dims[1]};max-width:{dims[0]}px"' if dims else ""
                     media = (f'<video class="clip" muted loop playsinline controls preload="metadata"{ar} '
                              f'src="_img/{path.name}"></video>')
                 else:
-                    media = f'<img class="clip" src="_img/{path.name}" alt="{html.escape(cap)}" loading="lazy" decoding="async">'
+                    try:
+                        with Image.open(path) as gif:
+                            gw, gh = gif.size
+                        box = f' width="{gw}" height="{gh}" style="max-width:{gw}px"'
+                    except Exception:
+                        box = ""
+                    media = f'<img class="clip" src="_img/{path.name}" alt="{html.escape(cap)}"{box} loading="lazy" decoding="async">'
             else:
                 made, ratio = variants(path, out_dir / "_img", BODY_WIDTHS)
                 media = picture(made, ratio, "_img", cap, sizes=sizes)

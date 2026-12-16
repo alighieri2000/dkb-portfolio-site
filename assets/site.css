@@ -27,20 +27,25 @@ a{color:inherit}
 img,video{display:block;max-width:100%}
 
 /* header */
-.top{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:22px var(--gutter) 0}
+/* the name is centred, with the links side by side right under it */
+.top{display:flex;flex-direction:column;align-items:center;gap:2px;padding:18px var(--gutter) 0;text-align:center}
 .brand{font-family:var(--display);font-weight:700;font-size:19px;text-decoration:none}
-.top nav{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px 22px;font-size:15px;min-width:0}
+.top nav{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px;font-size:15px;min-width:0}
 .top nav a{text-decoration:none;color:var(--muted)}
 .top nav a:hover,.top nav a[aria-current]{color:var(--fg)}
 
-/* home: a short introduction, kept small so the first screen is mostly work. The headline sits
-   on the left; the paragraph and the small line sit beside it on the right. */
-.intro-home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px clamp(24px,4vw,56px);align-items:end;padding:clamp(14px,2.6vh,30px) var(--gutter) clamp(14px,2.4vh,26px)}
-.intro-home h1{grid-row:1 / span 2;font-family:var(--display);font-weight:700;font-size:clamp(24px,2.5vw,38px);line-height:1.04;letter-spacing:-.02em;margin:0;text-wrap:balance}
-.intro-home p{font-size:clamp(15px,1.2vw,18px);line-height:1.4;color:var(--muted);max-width:56ch;margin:0;text-wrap:pretty}
-.intro-home .where{grid-column:2;font-family:var(--mono);font-size:13px;color:var(--muted);margin-top:4px;letter-spacing:.04em}
+/* home: a short introduction, kept small so the first screen is mostly work. Everything is
+   centred and stacked: the headline, the paragraph under it, then the small line. The two text
+   sizes follow the window's width, so on a desktop each sits on one line that reaches nearly
+   edge to edge. They are tuned to the current wording: longer text wraps onto a second line. */
+.intro-home{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:7px;padding:clamp(12px,2.2vh,24px) var(--gutter) clamp(14px,2.4vh,24px)}
+.intro-home h1{font-family:var(--display);font-weight:700;font-size:clamp(24px,3.45vw,76px);line-height:1.04;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.intro-home p{font-size:clamp(15px,1.44vw,30px);line-height:1.4;color:var(--muted);max-width:100%;margin:0;text-wrap:balance}
+.intro-home .where{font-family:var(--mono);font-size:13px;color:var(--muted);letter-spacing:.04em}
 .intro-home .where a{text-underline-offset:3px}
 .intro-home .where a:hover{color:var(--fg)}
+/* narrow windows: the headline takes two lines, sized so both still reach across */
+@media (max-width:700px){.intro-home h1{font-size:clamp(22px,6.3vw,44px)}}
 
 /* Covers: rows six units wide. A "third" takes two units, so three sit in a row; a "half" takes
    three, so two sit side by side; a "full" takes the row. Rows of two are a little taller than
@@ -87,9 +92,6 @@ img,video{display:block;max-width:100%}
 /* tablets: two covers to a row, full covers still take the row; a later cover moves up to fill a
    space an odd one would leave */
 @media (max-width:900px){
-  .intro-home{grid-template-columns:1fr}
-  .intro-home h1{grid-row:auto}
-  .intro-home .where{grid-column:1}
   .covers{grid-auto-flow:dense}
   .cover.third{grid-column:span 3}
   .cover.half .frame,.cover.third .frame{aspect-ratio:4/3}
