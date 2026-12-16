@@ -18,8 +18,6 @@ size: half
 order: 2
 ---
 
-<!-- Dante: I wrote "the wearer" because I do not know whose head was scanned. If it is yours, change "the wearer's head" to "my head" here and in the summary. -->
-
 A head wound you can wear, with real smoke coming out of it.
 
 ![](07.webp)

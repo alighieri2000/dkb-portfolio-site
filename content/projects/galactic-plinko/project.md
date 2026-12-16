@@ -1,33 +1,56 @@
 ---
 title: Convention Booth Prize Game
-subtitle: A branded sci-fi cabinet built around a stock prize-drop board, from client spec to finished piece in five days
+subtitle: A stock prize-drop board themed to a client's brand for their convention table, from spec to finished piece in five days
 year: 2026
 client: Galactic Couture, for Star Trek Las Vegas
 role: Design and fabrication
-materials: 3D-printed frame, metallic finish, clear acrylic front, LED accents
-tools: Maya, FDM and resin printing
+materials: 3D-printed frame, filler, silver spray paint, sealer, printed adhesive vinyl
+tools: PolyCam, Maya, Illustrator, FDM printing
 timeline: 5 days, spec to delivery
-summary: Galactic Couture had a stock PLINKO board and a booth at the Star Trek Las Vegas convention. I designed and built the housing that turned the board into part of their brand: five days from spec to finished piece, and it presses together on site with almost no tools.
-order: 7
+summary: Galactic Couture had a stock PLINKO board and a table at the Star Trek Las Vegas convention. I scanned the board, modeled a frame to fit it, and made the graphics in their purple. Five days from spec to finished piece, and it goes together with no glue.
+cover: PlinkoMain.png
+framing: {"PlinkoMain.png": [50.0, 58.8, 1.13], "Plinko.png": [50.0, 68.0, 1.0]}
+cover_mode: slideshow
+slides: ["PlinkoMain.png", "Plinko.png", "PlinkoART.png", "PLINKOscan.png"]
+slide_hold: 0.8
+slide_fade: 0.2
+size: half
+order: 4
 draft: true
 ---
 
-<!-- Dante: this page needs photos before it can go live: a cover (the sharper product angle), the LED detail, the printed parts, and one of it at the booth. Then untick Hide in the studio. -->
+A prize-drop game for a convention table. The client had an off-the-shelf PLINKO board. I made the frame and graphics that turn it into part of their brand.
 
-A prize-drop game for a convention booth. The client had an off-the-shelf PLINKO board. I designed and built the sci-fi housing that makes it look like it belongs to their brand.
+![](Plinko.png)
 
-## The brief
+## The ask
 
-Galactic Couture was exhibiting at the Star Trek Las Vegas convention. I had five days from spec to finished piece.
+Theme a stock board to the company in about a week. It took five days from spec to finished piece.
 
-## The build
+## Fit
 
-- Modeled a modular frame and enclosure around the stock board in Maya.
-- 3D printed the parts and finished them in metallic paint.
-- Added a clear front and LED-lit accents.
+I scanned the board with PolyCam and modeled the frame over the scan in Maya.
 
-## Made for setup day
+![](PLINKOscan.png)
 
-Everything pressure-fits together, so assembly at the event is fast and needs almost no tools.
+## Connectors
 
-<!-- Dante: one line on how it went at the show would finish this page. -->
+The frame prints in sections and locks together with connectors I designed. Assembly needs no glue.
+
+![](PlinkoConnection.png)
+
+## Graphics
+
+I redrew panel graphics from the show in Illustrator and recolored them in the company's purple. The strips are printed on adhesive vinyl and cut out.
+
+![](PlinkoART.png)
+
+## Finish
+
+The printed parts were filled and sanded, then sprayed silver and sealed.
+
+![](PlinkoFrame.png)
+
+At the convention it was the interactive piece on their table, with prizes.
+
+![](PlinkoMain.png)

@@ -48,8 +48,11 @@ img,video{display:block;max-width:100%}
 .cover.full .frame{aspect-ratio:2/1}
 .cover.half .frame{aspect-ratio:1/1}
 .cover .still,.cover .motion{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;aspect-ratio:auto!important}
+/* --z is a picture's own scale from its framing in project.md (1 fills the frame); it grows out of
+   the picture's transform-origin, which the build sets to the same point as its object-position */
+.cover .still,.cover .motion,.cover .slide{transform:scale(var(--z,1))}
 .cover .still{transition:transform 1.2s ease}
-.cover:hover .still{transform:scale(1.015)}
+.cover:hover .still{transform:scale(calc(var(--z,1)*1.015))}
 .cover .motion{opacity:0;transition:opacity .4s ease;z-index:1;pointer-events:none}
 .cover.playing .motion{opacity:1}
 .cover .slideshow{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0}
@@ -129,5 +132,5 @@ img,video{display:block;max-width:100%}
 :focus-visible{outline:2px solid #19c6ff;outline-offset:3px}
 @media (prefers-reduced-motion:reduce){
   .cover .still,.cover .motion{transition:none}
-  .cover:hover .still{transform:none}
+  .cover:hover .still{transform:scale(var(--z,1))}
 }

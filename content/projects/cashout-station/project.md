@@ -8,11 +8,13 @@ materials: Laser-cut panels, paint, adjustable straps
 tools: Laser cutting, painting
 summary: The Cashout Station from the game The Finals, rebuilt as a wearable: the shape broken down into flat panels, laser cut with offcuts reused, painted, and carried on adjustable straps. The priorities were modular assembly, low weight, and low cost.
 cover: 02.webp
-order: 3
+cover_mode: clip
+slides: []
+slide_hold: 3
+slide_fade: 1
+order: 12
 draft: true
 ---
-
-<!-- Dante: hidden, and you said it is not well documented. If you ever get one good photo of it worn, add what the panels are made of, the size, and the weight, and it can go live. -->
 
 A life-size object from a video game, rebuilt so a person can wear it. I broke the shape down into flat panels, laser cut them, painted them, and hung the result on adjustable straps.
 

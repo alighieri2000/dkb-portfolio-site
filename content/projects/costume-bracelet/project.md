@@ -12,7 +12,7 @@ cover: bracelet3.png
 focus: 59% 25%
 cover_mode: slideshow
 slides: ["bracelet3.png", "bracelet2.png", "bracelet1.png", "braceletBreakdown.png"]
-slide_hold: 0.8
+slide_hold: 0.7
 slide_fade: 0.2
 size: half
 order: 4

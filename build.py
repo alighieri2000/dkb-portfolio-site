@@ -106,20 +106,57 @@ def variants(src, out_dir, widths):
     return made, f"{w} / {h}"
 
 
-def focus_pos(meta):
-    """`focus: 50% 30%` in project.md picks which part of the cover stays visible when the frame
-    crops it. Returns a CSS object-position value, or "" for the default (centered)."""
-    m = re.match(r"^\s*(\d{1,3}(?:\.\d+)?)%?\s+(\d{1,3}(?:\.\d+)?)%?\s*$", meta.get("focus", ""))
-    if not m:
-        return ""
-    x, y = (max(0.0, min(100.0, float(v))) for v in m.groups())
-    return f"{x:g}% {y:g}%"
+MAX_ZOOM = 4.0
+FOCUS = re.compile(r"^\s*(\d{1,3}(?:\.\d+)?)%?\s+(\d{1,3}(?:\.\d+)?)%?\s*$")
 
 
-def picture(made, ratio, rel, alt="", cls="", eager=False, sizes="100vw", pos=""):
+def framing_settings(meta, folder):
+    """`framing: {"cover.jpg": [30, 50, 1.4]}` in project.md frames each gallery file on its own:
+    the cover, every slideshow image and the hover clip. The first two numbers are the point of
+    the picture that stays in view (percent across, percent down) and the third is the scale,
+    where 1 just fills the frame. Returns {file name: (x, y, scale)} with bad entries dropped."""
+    try:
+        raw = json.loads(meta.get("framing", "{}"))
+    except (ValueError, TypeError):
+        raw = {}
+    out = {}
+    for name, value in (raw.items() if isinstance(raw, dict) else []):
+        if not (Path(name).name == name and Path(name).suffix.lower() in IMG_EXT | MOTION_EXT.keys()
+                and (folder / name).is_file() and isinstance(value, list) and len(value) == 3):
+            continue
+        try:
+            x, y, zoom = (float(v) for v in value)
+        except (ValueError, TypeError):
+            continue
+        if all(math.isfinite(v) for v in (x, y, zoom)):
+            out[name] = (max(0.0, min(100.0, x)), max(0.0, min(100.0, y)), max(1.0, min(MAX_ZOOM, zoom)))
+    return out
+
+
+def frame_of(meta, framing, name):
+    """(x, y, scale) for one file: its own `framing:` entry, else the project-wide `focus: 50% 30%`
+    line at scale 1, else centered."""
+    if name in framing:
+        return framing[name]
+    m = FOCUS.match(meta.get("focus", ""))
+    x, y = (max(0.0, min(100.0, float(v))) for v in m.groups()) if m else (50.0, 50.0)
+    return (x, y, 1.0)
+
+
+def frame_css(frame):
+    """Inline CSS for a frame: the crop point, and for a scale above 1 the zoom (site.css reads --z)
+    growing out of that same point, so the point stays where it is at every frame shape."""
+    x, y, zoom = frame
+    css = [f"object-position:{x:g}% {y:g}%"] if (x, y) != (50.0, 50.0) else []
+    if zoom != 1.0:
+        css.append(f"transform-origin:{x:g}% {y:g}%;--z:{zoom:g}")
+    return ";".join(css)
+
+
+def picture(made, ratio, rel, alt="", cls="", eager=False, sizes="100vw", css=""):
     srcset = ", ".join(f"{rel}/{name} {w}w" for w, name in made)
     return (f'<img class="{cls}" src="{rel}/{made[-1][1]}" srcset="{srcset}" sizes="{sizes}" '
-            f'alt="{html.escape(alt)}" style="aspect-ratio:{ratio}{";object-position:" + pos if pos else ""}" '
+            f'alt="{html.escape(alt)}" style="aspect-ratio:{ratio}{";" + css if css else ""}" '
             f'loading="{"eager" if eager else "lazy"}" decoding="async">')
 
 
@@ -127,6 +164,7 @@ IMG_TAG = re.compile(r'<img\b[^>]*>')
 IMG_PARA = re.compile(r'<p>((?:\s*<img\b[^>]*>\s*)+)</p>')
 IMG_MD = re.compile(r'(?:!\[[^\]]*\]\([^)]+\)[ \t]*)+')
 YT_LINE = re.compile(r"<p>\s*@youtube\s+([A-Za-z0-9_-]{6,})\s*</p>")
+NOTE = re.compile(r"<!--.*?-->", re.S)  # a note left in a write-up; never published
 
 
 def attr(tag, name):
@@ -176,6 +214,7 @@ def mp4_size(path):
 def render_body(md_text, folder, out_dir):
     # Images only get processed when they stand alone, so split them from any text touching them:
     # without a blank line between, Markdown would merge the two and the picture would not load.
+    md_text = NOTE.sub("", md_text)
     md_text = IMG_MD.sub(lambda m: "\n\n" + m.group(0).strip() + "\n\n", md_text)
     rendered = markdown.markdown(md_text, extensions=["extra", "sane_lists"])
     rendered = YT_LINE.sub(lambda m: f'<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/{m.group(1)}" '
@@ -316,29 +355,37 @@ def build(include_drafts=False):
             if mode != "clip":
                 motion = None
             motion_html = ""
-            pos = focus_pos(meta)
-            pos_style = f' style="object-position:{pos}"' if pos else ""
+            framing = framing_settings(meta, folder)
+            size = "half" if meta.get("size", "").lower() in ("half", "square", "small") else "full"
+
+            def sizes_for(frame):
+                # a zoomed picture is drawn larger than its frame, so ask for a sharper copy
+                return f"{math.ceil((50 if size == 'half' else 100) * frame[2])}vw"
+
             if motion:
                 shutil.copy(motion, out / motion.name)
+                motion_css = frame_css(frame_of(meta, framing, motion.name))
+                motion_style = f' style="{motion_css}"' if motion_css else ""
                 if MOTION_EXT[motion.suffix.lower()] == "video":
-                    motion_html = f'<video class="motion" muted loop playsinline preload="none"{pos_style} data-src="{meta["slug"]}/{motion.name}"></video>'
+                    motion_html = f'<video class="motion" muted loop playsinline preload="none"{motion_style} data-src="{meta["slug"]}/{motion.name}"></video>'
                 else:
-                    motion_html = f'<img class="motion"{pos_style} data-src="{meta["slug"]}/{motion.name}" alt="">'
+                    motion_html = f'<img class="motion"{motion_style} data-src="{meta["slug"]}/{motion.name}" alt="">'
             if slideshow:
                 images = []
                 for slide in slides:
                     smade, sratio = variants(slide, out / "_img", COVER_WIDTHS)
-                    images.append(picture(smade, sratio, meta["slug"] + "/_img", cls="slide", pos=pos)
+                    sframe = frame_of(meta, framing, slide.name)
+                    images.append(picture(smade, sratio, meta["slug"] + "/_img", cls="slide", sizes=sizes_for(sframe), css=frame_css(sframe))
                                   .replace(' src=', ' data-src=').replace(' srcset=', ' data-srcset='))
                 motion_html = (f'<div class="slideshow" aria-hidden="true" data-hold="{hold:g}" '
                                f'data-fade="{fade:g}">{"".join(images)}</div>')
             sub = html.escape(meta.get("subtitle", ""))
             line = " · ".join(html.escape(meta[k]) for k in ("year", "materials", "platform") if meta.get(k))
-            size = "half" if meta.get("size", "").lower() in ("half", "square", "small") else "full"
+            cframe = frame_of(meta, framing, cover.name)
             covers.append(
                 f'<a class="cover {size}{" has-motion" if motion else ""}{" has-slideshow" if slideshow else ""}{" is-hidden" if meta["draft"] else ""}" href="{meta["slug"]}/" style="--i:{i}"><div class="frame">'
                 + ('<span class="hidden-badge">Hidden from live site</span>' if meta["draft"] else "")
-                + picture(made, ratio, meta["slug"] + "/_img", "", "still", eager=(i == 0), sizes="50vw" if size == "half" else "100vw", pos=pos) + motion_html
+                + picture(made, ratio, meta["slug"] + "/_img", "", "still", eager=(i == 0), sizes=sizes_for(cframe), css=frame_css(cframe)) + motion_html
                 + f'<span class="label"><span class="num">{i + 1:02d}</span><span class="t"><strong>{html.escape(meta["title"])}</strong>'
                 + (f"<em>{sub}</em>" if sub else "") + f'</span><span class="meta">{line}</span></span></div></a>')
 

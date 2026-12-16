@@ -16,8 +16,6 @@ size: half
 order: 1
 ---
 
-<!-- Dante: I took "vacuum-formed PETG" and the home-built vacuum former out of the spec lines because your boards say the diamonds are printed in single-wall mode. Put them back if the vacuum former was part of this build. -->
-
 Diamonds that light up from inside, worn on the shoulders of an Emma Frost costume.
 
 ![](FrostMain2.png)

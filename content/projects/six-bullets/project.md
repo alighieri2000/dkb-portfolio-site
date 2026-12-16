@@ -8,8 +8,12 @@ materials: FDM prints, paint
 tools: Maya, ZBrush, custom pose rig, FDM printing
 summary: Six small characters from JoJo's Bizarre Adventure, made as cosplay props: sculpted once, posed one by one with a rig I built, printed with the layers running along the limbs for strength, and painted to match the manga.
 cover: 01.webp
+cover_mode: clip
+slides: []
+slide_hold: 3
+slide_fade: 1
 size: half
-order: 4
+order: 11
 draft: true
 ---
 

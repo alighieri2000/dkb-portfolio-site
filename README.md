@@ -25,6 +25,8 @@ preview.bat                 double-click to build and open a local preview
 
 Double-click `studio.bat`. A page opens at `http://localhost:8001/` listing every project. From there you can create a project, upload a cover, a hover clip and images, pick which file is the cover and which is the hover clip, fill in the spec sheet and the write-up, build and preview the site, and publish to GitHub with one button. It only edits the files described below, so you can always fall back to editing them by hand.
 
+Only one studio runs at a time. Starting it again closes the one that was already running. If a studio page says **This studio is out of date**, its code changed after it started: save your work and start the studio again to get the new version.
+
 ## Add or edit a project by hand
 
 1. Make a folder under `content/projects/`. The folder name becomes the page address (`remmick` becomes `dantexcameron.com/remmick/`), so use lowercase and hyphens.
@@ -67,7 +69,9 @@ More text. Two images side by side:
 
 ## Choosing what shows in a cover
 
-Covers are cropped to fit the gallery frames (a wide rectangle, a square, and a tall phone shape), so sometimes the crop cuts off the part you care about. In the studio, open a project: under the cover and hover-clip menus there is a **Cover framing** panel showing all three frames. Drag the picture inside any frame and the others follow. "Show hover clip" previews the clip in the same frames, and "Center" resets. Saving writes a `focus:` line to `project.md` (for example `focus: 30% 50%`); the cover and its hover clip both use it. It moves the crop; it does not zoom, so for a tighter crop, trim the image first.
+Covers are cropped to fit the gallery frames (a wide rectangle, a square, and a tall phone shape), so sometimes the crop cuts off the part you care about. In the studio, open a project: under the cover and hover-clip menus there is a **Cover framing** panel showing all three frames. Pick a file from the menu in that panel: the cover, the hover clip, or any image in the slideshow. Each one keeps its own framing. Drag the picture inside any frame to shift it, and move **Scale** to zoom in (1 fills the frame, up to 4). The other frames follow, and **Reset this image** puts it back to centered at scale 1.
+
+Saving writes a `framing:` line to `project.md`, one entry per file: `framing: {"cover.jpg": [30, 50, 1.4]}` means the point 30% across and 50% down stays in place, at 1.4 times. An older `focus: 30% 50%` line still works as the starting shift for every file in the project that has no entry of its own; the studio leaves that line alone. Scale only zooms in, so a file zoomed far in on a small original will look soft.
 
 ## Header and site text
 

@@ -5,8 +5,11 @@ hover clips and images, edit the text, rebuild the site, preview it, and publish
 
 Everything it does is ordinary file edits inside content/, a run of build.py, and git. It listens
 on this computer only.
+
+Only one studio runs at a time. Starting it again closes the one already running, so the studio
+you are looking at always runs the code that is in this folder now.
 """
-import html, json, mimetypes, re, subprocess, sys, urllib.parse, webbrowser
+import html, json, mimetypes, os, re, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 from email import policy
 from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -14,7 +17,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent
 CONTENT, SITE = ROOT / "content", ROOT / "site"
-PORT = 8001
+PORT = int(os.environ.get("STUDIO_PORT", "8001"))  # the variable is for tests; the studio itself always uses 8001
+
+
+def code_stamp():
+    """Size and change time of the studio's own code, to notice when it changes under a running studio."""
+    return [(p.stat().st_mtime_ns, p.stat().st_size) for p in (ROOT / "studio.py", ROOT / "build.py") if p.exists()]
+
+
+LOADED_CODE = code_stamp()
 IMG = {".jpg", ".jpeg", ".png", ".webp"}
 MOTION = {".mp4", ".webm", ".gif"}
 FIELDS = [("title", "Title"), ("subtitle", "Subtitle (one line under the title)"), ("year", "Year"),
@@ -81,7 +92,7 @@ def read_project(folder):
 
 def write_project(folder, meta, body):
     order = ["title", "subtitle", "year", "client", "developer", "role", "platform", "materials", "tools", "timeline",
-             "context", "awards", "summary", "links", "cover", "focus", "hero", "hover", "cover_mode", "slides", "slide_hold", "slide_fade", "size", "order", "draft"]
+             "context", "awards", "summary", "links", "cover", "focus", "framing", "hero", "hover", "cover_mode", "slides", "slide_hold", "slide_fade", "size", "order", "draft"]
     keys = [k for k in order if meta.get(k)] + [k for k in meta if k not in order and meta.get(k)]
     fm = "\n".join(f"{k}: {meta[k]}" for k in keys)
     (folder / "project.md").write_text(f"---\n{fm}\n---\n\n{body.strip()}\n", encoding="utf-8")
@@ -260,71 +271,108 @@ def status_label(d, folder, meta, cov):
     return '<span class="muted">Hidden</span>' if hidden else '<span class="ok">Live</span>'
 
 
-FRAMING = r"""<div class="full"><label>Cover framing: drag the picture inside any frame to choose what stays in view. All frames move together.</label>
-<div class="bar" style="margin:6px 0 10px"><button type="button" class="btn" id="fz-img">Show cover</button>
-<button type="button" class="btn" id="fz-vid">Show hover clip</button><button type="button" class="btn" id="fz-reset">Center</button>
+FRAMING = r"""<div class="full"><label for="fz-pick">Cover framing. Every cover image keeps its own shift and scale. Pick one, drag it inside any frame to shift it, and move Scale to zoom in.</label>
+<div class="bar" style="margin:6px 0 10px"><select id="fz-pick" style="width:auto;max-width:100%" aria-label="Image to frame"></select>
+<label for="fz-zoom" style="margin:0">Scale</label><input type="range" id="fz-zoom" min="1" max="__MAXZOOM__" step="0.01" value="1" style="width:200px">
+<button type="button" class="btn" id="fz-reset">Reset this image</button>
 <span class="muted" id="fz-read"></span></div>
 <div class="framing" id="framing">
 <div class="fr w2"><div class="box"></div><span>Full-width cover, desktop (2:1)</span></div>
 <div class="fr w1"><div class="box"></div><span>Half-width cover (square)</span></div>
 <div class="fr w45"><div class="box"></div><span>Full-width cover, phone (4:5)</span></div></div>
-<input type="hidden" name="focus" id="focus" value="__FOCUS__"></div>
+<input type="hidden" name="framing" id="fz-data" value="{}"></div>
 <script>
 (function(){
-  var base='/files/__DIR__/__SLUG__/', cover=__COVER__, clip=__CLIP__, mode='img';
-  var focus=__FOCUSARR__, boxes=[].slice.call(document.querySelectorAll('#framing .box'));
-  var read=document.getElementById('fz-read'), hid=document.getElementById('focus');
-  function clamp(v){return Math.max(0,Math.min(100,v));}
-  function apply(){
-    boxes.forEach(function(b){var m=b.firstChild;if(m)m.style.objectPosition=focus[0]+'% '+focus[1]+'%';});
-    hid.value=Math.round(focus[0])+'% '+Math.round(focus[1])+'%';
-    read.textContent=(Math.round(focus[0])===50&&Math.round(focus[1])===50)?'Centered (default)':'Focus '+hid.value;
+  // frames: file name -> [x%, y%, scale]. A file without its own entry starts from the project-wide default.
+  var base='/files/__DIR__/__SLUG__/', frames=__FRAMES__, fallback=__FALLBACK__, maxZoom=__MAXZOOM__;
+  var boxes=[].slice.call(document.querySelectorAll('#framing .box'));
+  var pick=document.getElementById('fz-pick'), zoom=document.getElementById('fz-zoom');
+  var read=document.getElementById('fz-read'), data=document.getElementById('fz-data');
+  var cs=document.querySelector('select[name=cover]'), hs=document.querySelector('select[name=hover]');
+  var ms=document.getElementById('cover-mode');
+  function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+  function get(name){if(!frames[name])frames[name]=fallback.slice();return frames[name];}
+  // Every file the gallery frame can show right now, with what it is used for.
+  function listed(){
+    var names=[], use={};
+    function add(name,what){if(!name)return;if(use[name]){use[name].push(what);return;}use[name]=[what];names.push(name);}
+    add(cs&&cs.value,'cover');
+    if(ms&&ms.value==='slideshow'){
+      [].slice.call(document.querySelectorAll('.slide-order')).filter(function(el){return Number(el.value)>0;})
+        .sort(function(a,b){return Number(a.value)-Number(b.value);})
+        .forEach(function(el,i){add(el.dataset.name,'slide '+(i+1));});
+    }
+    if(!ms||ms.value==='clip')add(hs&&hs.value,'hover clip');
+    return names.map(function(n){return [n,use[n].join(', ')];});
   }
-  function build(){
+  function save(){
+    var out={};
+    Object.keys(frames).forEach(function(n){
+      var f=frames[n], v=[Math.round(f[0]*10)/10,Math.round(f[1]*10)/10,Math.round(f[2]*100)/100];
+      if(v[0]!==fallback[0]||v[1]!==fallback[1]||v[2]!==fallback[2])out[n]=v;
+    });
+    data.value=JSON.stringify(out);
+  }
+  function apply(){
+    var name=pick.value;
+    if(!name){read.textContent='Choose a cover image first.';zoom.disabled=true;save();return;}
+    var f=get(name), at=f[0]+'% '+f[1]+'%';
+    boxes.forEach(function(b){var m=b.firstChild;if(!m)return;m.style.objectPosition=at;m.style.transformOrigin=at;m.style.transform='scale('+f[2]+')';});
+    zoom.disabled=false;zoom.value=f[2];
+    read.textContent='Shift '+Math.round(f[0])+'% '+Math.round(f[1])+'%, scale '+f[2].toFixed(2)+'x';
+    save();
+  }
+  function show(){
+    var name=pick.value;
     boxes.forEach(function(b){
-      b.innerHTML='';var el=null;
-      if(mode==='vid'&&clip){
-        if(/\.gif$/i.test(clip)){el=document.createElement('img');}
-        else{el=document.createElement('video');el.muted=true;el.loop=true;el.autoplay=true;el.playsInline=true;}
-        el.src=base+clip;
-      }else if(cover){el=document.createElement('img');el.src=base+cover;}
-      if(el){el.draggable=false;b.appendChild(el);}
+      b.innerHTML='';if(!name)return;
+      var el;
+      if(/\.(mp4|webm)$/i.test(name)){el=document.createElement('video');el.muted=true;el.loop=true;el.autoplay=true;el.playsInline=true;}
+      else el=document.createElement('img');
+      el.src=base+encodeURIComponent(name);el.draggable=false;b.appendChild(el);
     });
     apply();
+  }
+  function options(){
+    var current=pick.value, list=listed();
+    pick.innerHTML='';
+    list.forEach(function(r){var o=document.createElement('option');o.value=r[0];o.textContent=r[0]+' ('+r[1]+')';pick.appendChild(o);});
+    if(list.some(function(r){return r[0]===current;}))pick.value=current;
+    show();
   }
   function natural(m){return m.tagName==='VIDEO'?[m.videoWidth,m.videoHeight]:[m.naturalWidth,m.naturalHeight];}
   boxes.forEach(function(b){
     b.addEventListener('pointerdown',function(e){
-      var m=b.firstChild;if(!m)return;var n=natural(m);if(!n[0])return;
-      var fw=b.clientWidth,fh=b.clientHeight,sc=Math.max(fw/n[0],fh/n[1]);
-      var ox=n[0]*sc-fw,oy=n[1]*sc-fh,sx=e.clientX,sy=e.clientY,p0=[focus[0],focus[1]];
+      var m=b.firstChild, name=pick.value;if(!m||!name)return;var n=natural(m);if(!n[0])return;
+      var f=get(name), fw=b.clientWidth, fh=b.clientHeight, sc=Math.max(fw/n[0],fh/n[1])*f[2];
+      var ox=n[0]*sc-fw, oy=n[1]*sc-fh, sx=e.clientX, sy=e.clientY, p0=[f[0],f[1]];
       b.setPointerCapture(e.pointerId);b.style.cursor='grabbing';
       function mv(ev){
-        if(ox>1)focus[0]=clamp(p0[0]-(ev.clientX-sx)/ox*100);
-        if(oy>1)focus[1]=clamp(p0[1]-(ev.clientY-sy)/oy*100);
+        if(ox>1)f[0]=clamp(p0[0]-(ev.clientX-sx)/ox*100,0,100);
+        if(oy>1)f[1]=clamp(p0[1]-(ev.clientY-sy)/oy*100,0,100);
         apply();
       }
       function up(){b.removeEventListener('pointermove',mv);b.removeEventListener('pointerup',up);b.style.cursor='grab';}
       b.addEventListener('pointermove',mv);b.addEventListener('pointerup',up);
     });
   });
-  document.getElementById('fz-img').onclick=function(){mode='img';build();};
-  document.getElementById('fz-vid').onclick=function(){if(!clip){read.textContent='Choose a hover clip first.';return;}mode='vid';build();};
-  document.getElementById('fz-reset').onclick=function(){focus=[50,50];apply();};
-  var cs=document.querySelector('select[name=cover]'),hs=document.querySelector('select[name=hover]');
-  if(cs)cs.addEventListener('change',function(){cover=cs.value;build();});
-  if(hs)hs.addEventListener('change',function(){clip=hs.value;if(mode==='vid')build();});
-  build();
+  pick.addEventListener('change',show);
+  zoom.addEventListener('input',function(){var name=pick.value;if(!name)return;get(name)[2]=clamp(Number(zoom.value)||1,1,maxZoom);apply();});
+  document.getElementById('fz-reset').onclick=function(){var name=pick.value;if(!name)return;frames[name]=[50,50,1];apply();};
+  [cs,hs,ms].forEach(function(el){if(el)el.addEventListener('change',options);});
+  [].slice.call(document.querySelectorAll('.slide-order')).forEach(function(el){el.addEventListener('input',options);});
+  options();
 })();
 </script>"""
 
 
-def framing_block(d, slug, meta, cov, cur_hover):
-    m = re.match(r"^\s*(\d{1,3}(?:\.\d+)?)%?\s+(\d{1,3}(?:\.\d+)?)%?\s*$", meta.get("focus", ""))
-    fx, fy = (min(float(v), 100.0) for v in m.groups()) if m else (50.0, 50.0)
-    return (FRAMING.replace("__FOCUS__", f"{fx:g}% {fy:g}%").replace("__DIR__", d).replace("__SLUG__", slug)
-            .replace("__COVER__", json.dumps(cov or "")).replace("__CLIP__", json.dumps(cur_hover or ""))
-            .replace("__FOCUSARR__", f"[{fx:g},{fy:g}]"))
+def framing_block(d, slug, meta, folder):
+    import build
+    frames = {name: [round(x, 1), round(y, 1), round(z, 2)] for name, (x, y, z) in build.framing_settings(meta, folder).items()}
+    fx, fy, _ = build.frame_of(meta, {}, "")  # the project-wide `focus:` line, or centered
+    return (FRAMING.replace("__DIR__", d).replace("__SLUG__", slug).replace("__MAXZOOM__", f"{build.MAX_ZOOM:g}")
+            .replace("__FRAMES__", json.dumps(frames).replace("</", "<\\/"))
+            .replace("__FALLBACK__", json.dumps([round(fx, 1), round(fy, 1), 1])))
 
 
 # ----------------------------------------------------------------- pages
@@ -332,7 +380,11 @@ def page(title, body):
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{html.escape(title)} · Studio</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700&family=Instrument+Sans:wght@400;500&family=JetBrains+Mono&display=swap">
-<style>{CSS}</style></head><body><div class="wrap">{body}</div></body></html>"""
+<style>{CSS}</style></head><body><div class="wrap">{STALE_NOTE if code_stamp() != LOADED_CODE else ''}{body}</div></body></html>"""
+
+
+STALE_NOTE = ('<div class="note"><strong>This studio is out of date.</strong> Its code changed after it started, so new features are missing here. '
+              'Save your work, then start the studio again (double-click studio.bat). The new one closes this one.</div>')
 
 
 def index_page(msg=""):
@@ -431,7 +483,7 @@ def edit_page(d, slug, msg=""):
 <div><label>Order in the gallery (1 = first)</label><input type="number" name="order" value="{html.escape(meta.get("order", ""))}"></div>
 <div><label>Visibility</label><label style="font-size:15px;color:inherit"><input type="checkbox" name="draft" {"checked" if is_draft(meta) else ""}> Hide from the live site</label>
 <span class="muted" style="font-size:13px">Save, then Publish, to change the live site. Preview always shows hidden projects, tagged.</span></div>
-{framing_block(d, slug, meta, cov, cur_hover)}
+{framing_block(d, slug, meta, folder)}
 <div class="full"><label>Summary (the paragraph in the side panel)</label><input type="text" name="summary" value="{html.escape(meta.get("summary", ""))}"></div>
 <div class="full"><label>Write-up. Images and clips go where you put ![caption](file.jpg) (mp4, webm and gif work the same way); two on one line sit side by side; ## makes a heading; a line with @youtube VIDEOID embeds a video.</label>
 <textarea name="body" id="body">{html.escape(body)}</textarea></div>
@@ -626,6 +678,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         parts = [p for p in self.path.split("?")[0].split("/") if p]
         fields, files = self.form()
+        if parts == ["quit"] and self.headers.get("X-Studio-Quit") == "1":
+            # A newer studio is starting (see open_server). Web pages cannot send this header.
+            self.send_html("closing")
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
+            return
         if parts == ["site"]:
             site = read_site()
             bad = apply_site_fields(site, fields)
@@ -669,8 +726,15 @@ class Handler(BaseHTTPRequestHandler):
                 meta["summary"] = fields.get("summary", "").strip()
                 meta["cover"] = Path(fields.get("cover", "")).name
                 meta["hover"] = Path(fields.get("hover", "")).name
-                fm = re.match(r"^\s*(\d{1,3})%?\s+(\d{1,3})%?\s*$", fields.get("focus", ""))
-                meta["focus"] = f"{min(int(fm.group(1)), 100)}% {min(int(fm.group(2)), 100)}%" if fm and (fm.group(1), fm.group(2)) != ("50", "50") else ""
+                if "framing" in fields:
+                    # Each file's own shift and scale. An entry equal to the project-wide default
+                    # (the `focus:` line at scale 1, which the studio leaves alone) is not written.
+                    fx, fy, _ = build.frame_of(meta, {}, "")
+                    default = (round(fx, 1), round(fy, 1), 1.0)
+                    own = {name: [round(x, 1), round(y, 1), round(z, 2)]
+                           for name, (x, y, z) in build.framing_settings(fields, folder).items()
+                           if (round(x, 1), round(y, 1), round(z, 2)) != default}
+                    meta["framing"] = json.dumps(own) if own else ""
                 meta["order"] = fields.get("order", "").strip()
                 meta["size"] = "half" if fields.get("size") == "half" else ""
                 meta["draft"] = "true" if fields.get("draft") else ""
@@ -692,12 +756,75 @@ class Handler(BaseHTTPRequestHandler):
         self.send_html(page("Not found", "<h1>Not found</h1>"), 404)
 
 
+class StudioServer(ThreadingHTTPServer):
+    # With address reuse on, Windows lets several programs listen on one port and sends every
+    # request to the oldest. A studio left running then keeps answering with its old code no
+    # matter how many newer ones are started. Off on Windows, so a second studio cannot share the port.
+    allow_reuse_address = os.name != "nt"
+
+
+def port_owners():
+    """Process ids listening on the studio port. Windows only; empty anywhere else or on any failure."""
+    if os.name != "nt":
+        return []
+    try:
+        out = subprocess.run(["netstat", "-ano", "-p", "tcp"], capture_output=True, text=True, timeout=15).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return sorted({line.split()[-1] for line in out.splitlines()
+                   if "LISTENING" in line and f":{PORT} " in line.replace("\t", " ")}, key=int)
+
+
+def ask_running_studio_to_close():
+    """True when the studio already on the port said it is closing."""
+    req = urllib.request.Request(f"http://127.0.0.1:{PORT}/quit", data=b"", method="POST", headers={"X-Studio-Quit": "1"})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as answer:
+            return answer.read() == b"closing"
+    except urllib.error.HTTPError as refused:  # an older studio, which answers "Not found"
+        refused.close()
+        return False
+    except OSError:  # nothing there, or a timeout
+        return False
+
+
+def open_server():
+    """Listen on the port, taking over from a studio that is already running. None if the port stays taken."""
+    asked = False
+    for _ in range(40):
+        try:
+            return StudioServer(("127.0.0.1", PORT), Handler)
+        except OSError:
+            if not asked:
+                print("A studio is already running. Asking it to close so this one takes over.")
+                asked = True
+                if not ask_running_studio_to_close():
+                    return None
+            time.sleep(0.25)
+    return None
+
+
 if __name__ == "__main__":
     import build  # noqa: F401  (first run on a new computer: installs Pillow and Markdown for this Python)
     for d in sections():
         (CONTENT / d).mkdir(parents=True, exist_ok=True)
+    server = open_server()
+    if server is None:
+        pids = port_owners()
+        print(f"\nThe studio did not start. Port {PORT} is held by a program that would not close.")
+        print("It is most likely an older copy of the studio. Close its window and start the studio again.")
+        if pids:
+            print("If you cannot find the window, this stops it:\n  taskkill /F " + " ".join(f"/PID {p}" for p in pids))
+        sys.exit(1)
     refresh_live_ref()
     print(f"Studio at http://localhost:{PORT}/  (Ctrl+C or close this window to stop)")
     if "--no-open" not in sys.argv:
         webbrowser.open(f"http://localhost:{PORT}/")
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    else:
+        print("This studio closed because a newer one started. You can close this window.")
+    finally:
+        server.server_close()
